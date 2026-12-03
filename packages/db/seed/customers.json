@@ -1,0 +1,62 @@
+[
+  {
+    "id": "cust_001",
+    "name": "Oliver Bennett",
+    "email": "oliver.bennett@example.co.uk",
+    "deliveryCountry": "GB",
+    "orderCurrency": "GBP",
+    "completedOrdersCount": 4,
+    "abandonedOrdersCount": 1,
+    "discountCoupons": [
+      { "code": "WELCOME10", "expired": false, "discountPercentage": 10, "category": null },
+      { "code": "SOFA15", "expired": false, "discountPercentage": 15, "category": "furniture" }
+    ]
+  },
+  {
+    "id": "cust_002",
+    "name": "Aoife Murphy",
+    "email": "aoife.murphy@example.ie",
+    "deliveryCountry": "IE",
+    "orderCurrency": "EUR",
+    "completedOrdersCount": 2,
+    "abandonedOrdersCount": 0,
+    "discountCoupons": [
+      { "code": "TECH20", "expired": false, "discountPercentage": 20, "category": "electronics" },
+      { "code": "WELCOME10", "expired": false, "discountPercentage": 10, "category": null }
+    ]
+  },
+  {
+    "id": "cust_003",
+    "name": "James Whitfield",
+    "email": "james.whitfield@example.co.uk",
+    "deliveryCountry": "GB",
+    "orderCurrency": "EUR",
+    "completedOrdersCount": 1,
+    "abandonedOrdersCount": 0,
+    "discountCoupons": [
+      { "code": "SUMMER25", "expired": true, "discountPercentage": 25, "category": null }
+    ]
+  },
+  {
+    "id": "cust_004",
+    "name": "Siobhan O'Brien",
+    "email": "siobhan.obrien@example.ie",
+    "deliveryCountry": "IE",
+    "orderCurrency": "EUR",
+    "completedOrdersCount": 0,
+    "abandonedOrdersCount": 7,
+    "discountCoupons": [
+      { "code": "COMEBACK15", "expired": false, "discountPercentage": 15, "category": null }
+    ]
+  },
+  {
+    "id": "cust_005",
+    "name": "Emily Clarke",
+    "email": "emily.clarke@example.co.uk",
+    "deliveryCountry": "GB",
+    "orderCurrency": "GBP",
+    "completedOrdersCount": 0,
+    "abandonedOrdersCount": 0,
+    "discountCoupons": []
+  }
+]

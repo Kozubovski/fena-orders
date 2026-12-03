@@ -14,6 +14,8 @@ Orders module for an e-commerce platform: order creation, simulated payments, au
 cp .env.example .env
 pnpm install
 pnpm infra:up
+pnpm db:migrate
+pnpm db:seed
 pnpm dev
 ```
 
@@ -25,9 +27,13 @@ pnpm dev
 
 ## Scripts
 
-| Command         | Description                                |
-| --------------- | ------------------------------------------ |
-| `pnpm dev`      | Runs API, worker and web app in watch mode |
-| `pnpm infra:up` | Starts PostgreSQL, Redis and Mailpit       |
-| `pnpm test`     | Runs all tests                             |
-| `pnpm check`    | Lint, format check, typecheck and tests    |
+| Command            | Description                                             |
+| ------------------ | ------------------------------------------------------- |
+| `pnpm dev`         | Runs API, worker and web app in watch mode              |
+| `pnpm infra:up`    | Starts PostgreSQL, Redis and Mailpit                    |
+| `pnpm db:generate` | Generates a migration from schema changes               |
+| `pnpm db:migrate`  | Applies pending migrations                              |
+| `pnpm db:seed`     | Replaces customers, coupons and products with seed data |
+| `pnpm db:reset`    | Local only: drops the database, migrates and seeds      |
+| `pnpm test`        | Runs all tests                                          |
+| `pnpm check`       | Lint, format check, typecheck and tests                 |

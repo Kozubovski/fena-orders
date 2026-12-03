@@ -15,7 +15,11 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
-    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test"
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test",
+    "db:generate": "pnpm --filter @fena/db db:generate",
+    "db:migrate": "pnpm --filter @fena/db db:migrate",
+    "db:seed": "pnpm --filter @fena/db db:seed",
+    "db:reset": "pnpm --filter @fena/db db:reset"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
