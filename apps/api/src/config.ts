@@ -5,6 +5,8 @@ const configSchema = z.object({
   API_PORT: z.coerce.number().int().positive().default(3000),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  DATABASE_URL: z.string().default('postgres://fena:fena@localhost:5432/fena'),
+  ORDER_PAYMENT_TIMEOUT_MINUTES: z.coerce.number().int().positive().default(10),
 });
 
 export type Config = z.infer<typeof configSchema>;
