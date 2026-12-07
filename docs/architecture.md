@@ -37,7 +37,7 @@ Local and `pnpm scale:up` run the same shape with nginx as LB, Mailpit as email 
 | Web (React)   | Catalog, cart with live quote, order page with countdown and actions, order history                |
 | API (Fastify) | Validation (zod), pricing, order/payment/refund transactions, writes outbox rows                   |
 | Postgres      | Source of truth: orders, stock, coupons, payment attempts, outbox                                  |
-| Outbox relay  | Polls undispatched outbox rows (`SKIP LOCKED`), turns them into BullMQ jobs                        |
+| Outbox relay  | Claims due outbox rows with a 30 s lease (`SKIP LOCKED`), enqueues them outside any transaction    |
 | orders queue  | Delayed `order.expire` per order, delayed `order.refund`, repeatable expiry sweeper                |
 | emails queue  | Confirmation and refund emails, 8 attempts with exponential backoff, failed state for manual retry |
 | Shared pkg    | Pricing engine, contracts and domain constants used by API, worker and web                         |
@@ -60,11 +60,11 @@ Local and `pnpm scale:up` run the same shape with nginx as LB, Mailpit as email 
 
 1. Relay schedules a delayed `order.expire` job at `expires_at`.
 2. Worker: conditional update `pending → expired/cancelled`, returns stock, releases coupon, increments abandoned counter.
-3. Sweeper (every 60 s) expires anything overdue that missed its job and finishes refunds stuck in `refund_pending` for over 5 minutes (e.g. job attempts exhausted). All paths are idempotent.
+3. Sweeper (every 60 s) expires anything overdue that missed its job finishes refunds stuck in `refund_pending` for over 5 minutes (e.g. job attempts exhausted) and re-enqueues emails still `pending` 15 minutes after payment or refund whose job is gone. All paths are idempotent.
 
 **Order list** (`GET /orders`)
 
-1. Newest first, keyset pagination on `(created_at, id)`: the response has `nextCursor` (the last order id), passed back as `?cursor=`. The Orders page shows **Load more**.
+1. Newest first, keyset pagination on `(created_at, id)`: the response has `nextCursor` (the last order id), passed back as `?cursor=`. The Orders page shows **Load more** and refreshes every 5 s while a listed order is still changing.
 
 **Refund** (`POST /orders/:id/refund`)
 

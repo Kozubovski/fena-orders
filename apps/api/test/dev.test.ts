@@ -74,6 +74,17 @@ describe('dev tools API', () => {
     expect((await quote('EDGE')).statusCode).toBe(200);
   });
 
+  it('rejects an empty coupon change with 400', async () => {
+    const { id } = (
+      await send('POST', '/dev/coupons', { email: EMILY, code: 'EMPTY', discountPercentage: 10 })
+    ).json();
+
+    const response = await send('PATCH', `/dev/coupons/${id}`, {});
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error.code).toBe('validation_error');
+  });
+
   it('is not registered unless enabled', async () => {
     const app = await buildApp(
       loadConfig({ LOG_LEVEL: 'silent', DATABASE_URL: inject('databaseUrl') }),

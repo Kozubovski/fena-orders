@@ -49,6 +49,12 @@ A designed version with a timeline and decision cards: [ai-usage.pdf](ai-usage.p
   - Two cart lines of the same product could get past the 100 limit: the limit is checked after merging.
   - The cart re-rendered every 400 ms after the quote settled: the quote request is memoized.
   - The double refund test ran sequentially: it is now concurrent.
+- A second pass of the same review, on resilience, found five more. I checked each and had them fixed with tests:
+  - The outbox relay held a database transaction while waiting on Redis: it now claims rows with a short lease and enqueues outside the transaction, with a timeout.
+  - An email whose job vanished stayed `pending` forever: the sweeper re-enqueues it.
+  - A cart in `localStorage` with the wrong shape could crash the app: stored data is validated on load.
+  - The orders list showed stale statuses: it refreshes while orders are still changing.
+  - The email flow test replayed the payment in a helper: it now goes through the real API, plus a UI test for placing an order.
 
 ## Fixing
 
@@ -61,7 +67,7 @@ Bugs found while running and testing, fixed with AI help:
 
 ## Verification
 
-- 155 automated tests. API and worker tests run against real Postgres and Redis (Testcontainers). They include race tests: the last unit is sold once, pay vs expiry, concurrent refund requests. One test runs the whole email path (payment → outbox relay → queue → worker → `sent`) with an SMTP failure in between.
+- 166 automated tests. API and worker tests run against real Postgres and Redis (Testcontainers). They include race tests: the last unit is sold once, pay vs expiry, concurrent refund requests. One test runs the whole checkout through the real API (order → payment → outbox relay → queue → worker → `sent`), also with an SMTP failure in between.
 - `pnpm check` (lint, format, typecheck, tests) after every step.
 - Manual checks in the browser and Mailpit, with screenshots. Multi-instance mode was checked through the `x-instance-id` header and by stopping one worker.
 

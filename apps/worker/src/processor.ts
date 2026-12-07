@@ -5,7 +5,7 @@ import {
   expireOverdueOrders,
   type Db,
 } from '@fena/db';
-import type { Job } from 'bullmq';
+import type { Job, Queue } from 'bullmq';
 import type { Logger } from 'pino';
 import {
   markEmailFailed,
@@ -15,6 +15,7 @@ import {
   type EmailOptions,
   type MailTransport,
 } from './email/send';
+import { requeueStaleEmails } from './email/recover';
 import {
   CONFIRMATION_EMAIL_JOB,
   EXPIRE_ORDER_JOB,
@@ -27,7 +28,7 @@ import {
 // A refund still pending this long has lost its job (e.g. attempts exhausted); the sweeper finishes it.
 export const STALE_REFUND_MS = 5 * 60_000;
 
-export function createOrdersProcessor(db: Db, logger: Logger) {
+export function createOrdersProcessor(db: Db, emails: Queue, logger: Logger) {
   return async (job: Job) => {
     switch (job.name) {
       case EXPIRE_ORDER_JOB: {
@@ -45,8 +46,9 @@ export function createOrdersProcessor(db: Db, logger: Logger) {
       case EXPIRY_SWEEP_JOB: {
         const expired = await expireOverdueOrders(db);
         const refunded = await completeStaleRefunds(db, STALE_REFUND_MS);
-        logger.info({ jobId: job.id, expired, refunded }, 'expiry sweep finished');
-        return { expired, refunded };
+        const emailsRequeued = await requeueStaleEmails(db, emails);
+        logger.info({ jobId: job.id, expired, refunded, emailsRequeued }, 'expiry sweep finished');
+        return { expired, refunded, emailsRequeued };
       }
       default:
         throw new Error(`Unknown job: ${job.name}`);

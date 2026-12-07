@@ -1,15 +1,5 @@
 import type { PaymentOutcome, QuoteRequest } from '@fena/shared';
-import type {
-  DevCoupon,
-  DevCouponChange,
-  DevCustomer,
-  NewDevCoupon,
-  OrderDetail,
-  OrderList,
-  PaymentResponse,
-  Product,
-  QuoteResponse,
-} from './types';
+import type { OrderDetail, OrderList, PaymentResponse, Product, QuoteResponse } from './types';
 
 export class ApiError extends Error {
   constructor(
@@ -23,7 +13,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, options: { method?: string; body?: unknown } = {}) {
+export async function request<T>(path: string, options: { method?: string; body?: unknown } = {}) {
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
@@ -64,9 +54,4 @@ export const api = {
     request<PaymentResponse>(`/orders/${id}/payments`, { method: 'POST', body: { outcome } }),
   refund: (id: string) =>
     request<{ order: OrderDetail }>(`/orders/${id}/refund`, { method: 'POST' }),
-  devCustomers: () => request<DevCustomer[]>('/dev/customers'),
-  addDevCoupon: (body: NewDevCoupon) =>
-    request<DevCoupon>('/dev/coupons', { method: 'POST', body }),
-  updateDevCoupon: (id: string, body: DevCouponChange) =>
-    request<DevCoupon>(`/dev/coupons/${id}`, { method: 'PATCH', body }),
 };

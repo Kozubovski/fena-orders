@@ -19,7 +19,7 @@
 - One confirmation email per paid order, delivered at least once: payment never depends on the email.
 - No authentication: the email identifies the customer.
 - Refund confirmation email is an addition beyond the PDF: sent after a refund completes (same delivery rules), tracked separately (`refund_email_status`).
-- Test tools (`/dev` page, `/dev/*` endpoints, dev bar, Mailpit links) are also beyond the PDF and exist only for local testing. They would not exist in production: the endpoints are unauthenticated and off unless `DEV_TOOLS_ENABLED=true`, and the dev bar and Mailpit links are left out of production builds.
+- Test tools (`/dev` page, `/dev/*` endpoints, dev bar, Mailpit links) are also beyond the PDF and exist only for local testing. They would not exist in production: the endpoints are unauthenticated and off unless `DEV_TOOLS_ENABLED=true`, and the `/dev` page, its API client, the dev bar and Mailpit links are left out of production builds.
 
 ## Limitations
 

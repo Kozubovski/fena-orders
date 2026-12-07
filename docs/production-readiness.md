@@ -21,6 +21,7 @@
 
 - [ ] Real provider (SES, Postmark…) with SPF/DKIM/DMARC
 - [ ] Provider idempotency key per email to close the at-least-once resend window
+- [ ] Alert when the sweeper re-enqueues emails or finishes stuck refunds (it signals lost jobs)
 - [ ] Bounce and complaint handling; templates with i18n
 - [ ] Alert and admin view for permanently failed emails
 

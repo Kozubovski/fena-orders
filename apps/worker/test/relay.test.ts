@@ -1,5 +1,5 @@
 import { outbox } from '@fena/db';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import {
@@ -129,5 +129,53 @@ describe('relayOutboxBatch', () => {
     }
     expect(rows.get(unknown!.id)!.availableAt.getTime()).toBeGreaterThan(Date.now() + 30 * 60_000);
     expect(rows.get(good!.id)!.dispatchedAt).not.toBeNull();
+  });
+
+  it('holds no database lock while waiting on Redis and gives up after a timeout', async () => {
+    const [message] = await ctx.db
+      .insert(outbox)
+      .values({ type: 'order.confirmation_email', payload: { orderId: ORDER_ID } })
+      .returning();
+    let lockedByRelay: boolean | undefined;
+    const hangingQueues = {
+      orders: queues.orders,
+      emails: {
+        add: async () => {
+          lockedByRelay = await ctx.db
+            .execute(sql`select id from outbox where id = ${message!.id} for update nowait`)
+            .then(() => false)
+            .catch(() => true);
+          return new Promise(() => {});
+        },
+      },
+    } as unknown as Queues;
+
+    expect(
+      await relayOutboxBatch(ctx.db, hangingQueues, { refundDelayMs: 0, enqueueTimeoutMs: 100 }),
+    ).toEqual({ dispatched: 0, failed: 1 });
+
+    expect(lockedByRelay).toBe(false);
+    const [row] = await ctx.db.select().from(outbox).where(eq(outbox.id, message!.id));
+    expect(row).toMatchObject({ attempts: 1, dispatchedAt: null });
+    expect(row!.lastError).toContain('timed out');
+  });
+
+  it('skips rows claimed by another relay until the lease expires', async () => {
+    const [message] = await ctx.db
+      .insert(outbox)
+      .values({
+        type: 'order.confirmation_email',
+        payload: { orderId: ORDER_ID },
+        availableAt: sql`now() + interval '30 seconds'`,
+      })
+      .returning();
+
+    expect(await relayOutboxBatch(ctx.db, queues)).toEqual({ dispatched: 0, failed: 0 });
+
+    await ctx.db
+      .update(outbox)
+      .set({ availableAt: sql`now() - interval '1 second'` })
+      .where(eq(outbox.id, message!.id));
+    expect(await relayOutboxBatch(ctx.db, queues)).toEqual({ dispatched: 1, failed: 0 });
   });
 });

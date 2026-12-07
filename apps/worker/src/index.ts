@@ -34,7 +34,7 @@ await queues.orders.upsertJobScheduler(
   { name: EXPIRY_SWEEP_JOB },
 );
 
-const ordersWorker = new Worker(ORDERS_QUEUE, createOrdersProcessor(db, logger), {
+const ordersWorker = new Worker(ORDERS_QUEUE, createOrdersProcessor(db, queues.emails, logger), {
   connection,
   concurrency: 10,
 });

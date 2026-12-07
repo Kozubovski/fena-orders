@@ -1,5 +1,5 @@
 import { outbox, type Db, type OutboxMessage } from '@fena/db';
-import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
   CONFIRMATION_EMAIL_JOB,
@@ -16,11 +16,12 @@ import {
 const BATCH_SIZE = 50;
 const MAX_BACKOFF_SECONDS = 60;
 const UNKNOWN_TYPE_BACKOFF_SECONDS = 3600;
+const LEASE_SECONDS = 30;
 
 const expiryScheduledSchema = z.object({ orderId: z.uuid(), expiresAt: z.iso.datetime() });
 const orderIdSchema = z.object({ orderId: z.uuid() });
 
-export type RelayOptions = { refundDelayMs: number };
+export type RelayOptions = { refundDelayMs: number; enqueueTimeoutMs?: number };
 
 type Handler = (queues: Queues, payload: unknown, options: RelayOptions) => Promise<void>;
 
@@ -60,48 +61,67 @@ const handlers: Record<string, Handler> = {
 
 export type RelayResult = { dispatched: number; failed: number };
 
+// Claims rows with a short lease instead of holding a transaction while Redis is called:
+// a slow or failed enqueue never blocks the database, and a crashed relay's rows reappear
+// once the lease expires. Job ids make a repeated enqueue harmless.
 export async function relayOutboxBatch(
   db: Db,
   queues: Queues,
   options: RelayOptions = { refundDelayMs: 3000 },
 ): Promise<RelayResult> {
-  return db.transaction(async (tx) => {
-    const messages = await tx
-      .select()
-      .from(outbox)
-      .where(and(isNull(outbox.dispatchedAt), lte(outbox.availableAt, sql`now()`)))
-      .orderBy(asc(outbox.createdAt))
-      .limit(BATCH_SIZE)
-      .for('update', { skipLocked: true });
+  const due = db
+    .select({ id: outbox.id })
+    .from(outbox)
+    .where(and(isNull(outbox.dispatchedAt), lte(outbox.availableAt, sql`now()`)))
+    .orderBy(asc(outbox.createdAt))
+    .limit(BATCH_SIZE)
+    .for('update', { skipLocked: true });
+  const messages = await db
+    .update(outbox)
+    .set({ availableAt: sql`now() + make_interval(secs => ${LEASE_SECONDS})` })
+    .where(inArray(outbox.id, due))
+    .returning();
+  messages.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
-    const result: RelayResult = { dispatched: 0, failed: 0 };
-    for (const message of messages) {
-      try {
-        await dispatch(queues, message, options);
-        await tx
-          .update(outbox)
-          .set({ dispatchedAt: sql`now()` })
-          .where(eq(outbox.id, message.id));
-        result.dispatched += 1;
-      } catch (error) {
-        const attempts = message.attempts + 1;
-        const backoff =
-          error instanceof UnknownTypeError
-            ? UNKNOWN_TYPE_BACKOFF_SECONDS
-            : Math.min(2 ** attempts, MAX_BACKOFF_SECONDS);
-        await tx
-          .update(outbox)
-          .set({
-            attempts,
-            lastError: error instanceof Error ? error.message : String(error),
-            availableAt: sql`now() + make_interval(secs => ${backoff})`,
-          })
-          .where(eq(outbox.id, message.id));
-        result.failed += 1;
-      }
+  const result: RelayResult = { dispatched: 0, failed: 0 };
+  for (const message of messages) {
+    try {
+      await withTimeout(dispatch(queues, message, options), options.enqueueTimeoutMs ?? 5000);
+      await db
+        .update(outbox)
+        .set({ dispatchedAt: sql`now()` })
+        .where(eq(outbox.id, message.id));
+      result.dispatched += 1;
+    } catch (error) {
+      const attempts = message.attempts + 1;
+      const backoff =
+        error instanceof UnknownTypeError
+          ? UNKNOWN_TYPE_BACKOFF_SECONDS
+          : Math.min(2 ** attempts, MAX_BACKOFF_SECONDS);
+      await db
+        .update(outbox)
+        .set({
+          attempts,
+          lastError: error instanceof Error ? error.message : String(error),
+          availableAt: sql`now() + make_interval(secs => ${backoff})`,
+        })
+        .where(eq(outbox.id, message.id));
+      result.failed += 1;
     }
-    return result;
+  }
+  return result;
+}
+
+async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Enqueue timed out after ${ms} ms`)), ms);
   });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 class UnknownTypeError extends Error {}

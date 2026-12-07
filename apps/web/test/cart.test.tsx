@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { CART_KEY, useCart } from '../src/cart/context';
 import { CartProvider } from '../src/cart/CartProvider';
-import { cartReducer, clampQuantity, type CartItem } from '../src/cart/reducer';
+import { cartReducer, clampQuantity, parseCart, type CartItem } from '../src/cart/reducer';
 
 describe('clampQuantity', () => {
   it('keeps quantities within 1..100', () => {
@@ -42,6 +42,26 @@ describe('cartReducer', () => {
   });
 });
 
+describe('parseCart', () => {
+  it('keeps valid items, drops malformed ones and merges duplicates', () => {
+    expect(
+      parseCart([
+        { productId: 'prod_001', quantity: 2 },
+        null,
+        'prod_002',
+        { productId: 42, quantity: 1 },
+        { productId: 'prod_003' },
+        { productId: 'prod_001', quantity: 200 },
+      ]),
+    ).toEqual([{ productId: 'prod_001', quantity: 100 }]);
+  });
+
+  it('returns an empty cart for valid JSON of the wrong shape', () => {
+    expect(parseCart({ items: [] })).toEqual([]);
+    expect(parseCart(null)).toEqual([]);
+  });
+});
+
 describe('CartProvider', () => {
   function Probe() {
     const { itemCount, dispatch } = useCart();
@@ -74,6 +94,16 @@ describe('CartProvider', () => {
       </CartProvider>,
     );
     expect(screen.getByRole('button')).toHaveTextContent('2');
+  });
+
+  it('ignores a stored cart with the wrong shape', () => {
+    localStorage.setItem(CART_KEY, JSON.stringify({ productId: 'prod_001', quantity: 'x' }));
+    render(
+      <CartProvider>
+        <Probe />
+      </CartProvider>,
+    );
+    expect(screen.getByRole('button')).toHaveTextContent('0');
   });
 
   it('survives corrupted storage', () => {

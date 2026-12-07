@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ordersRefetchInterval } from '../src/api/hooks';
 import type { OrderSummary } from '../src/api/types';
 import { CartProvider } from '../src/cart/CartProvider';
 import { OrdersPage } from '../src/pages/OrdersPage';
@@ -62,5 +63,24 @@ describe('OrdersPage', () => {
     expect(screen.getByText('#11111111')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.at(-1)![0]).toContain(`cursor=${FIRST}`);
+  });
+
+  it('polls only while a listed order is still changing', () => {
+    const settled = {
+      ...order(FIRST),
+      status: 'confirmed',
+      paymentStatus: 'paid',
+      emailStatus: 'sent',
+    } as const;
+    const refunding = { ...settled, paymentStatus: 'refund_pending' } as const;
+
+    expect(ordersRefetchInterval([{ orders: [settled], nextCursor: null }])).toBe(false);
+    expect(
+      ordersRefetchInterval([
+        { orders: [settled], nextCursor: FIRST },
+        { orders: [refunding], nextCursor: null },
+      ]),
+    ).toBe(5000);
+    expect(ordersRefetchInterval([{ orders: [order(SECOND)], nextCursor: null }])).toBe(5000);
   });
 });

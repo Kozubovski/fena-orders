@@ -2,12 +2,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { Profiler } from 'react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes, useParams } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CART_KEY } from '../src/cart/context';
 import { CartProvider } from '../src/cart/CartProvider';
 import { CartPage } from '../src/pages/CartPage';
-import { products } from './fixtures';
+import { paidOrder, products, quoteResponse } from './fixtures';
 
 function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
@@ -83,5 +83,54 @@ describe('CartPage', () => {
     await new Promise((resolve) => setTimeout(resolve, 1000));
 
     expect(commits).toBe(settledCommits);
+  });
+});
+
+describe('CartPage checkout', () => {
+  function OrderRoute() {
+    return <p>Order {useParams().id}</p>;
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('places the order, clears the cart and opens the order page', async () => {
+    localStorage.setItem(CART_KEY, JSON.stringify([{ productId: 'prod_001', quantity: 1 }]));
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/products') return json(200, products);
+      if (url === '/api/orders/quote') return json(200, quoteResponse);
+      if (url === '/api/orders' && init?.method === 'POST') return json(201, paidOrder);
+      return json(404, { error: { code: 'route_not_found', message: 'Not found' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CartProvider>
+          <MemoryRouter initialEntries={['/cart']}>
+            <Routes>
+              <Route path="/cart" element={<CartPage />} />
+              <Route path="/orders/:id" element={<OrderRoute />} />
+            </Routes>
+          </MemoryRouter>
+        </CartProvider>
+      </QueryClientProvider>,
+    );
+
+    await userEvent.type(await screen.findByLabelText('Email'), 'aoife.murphy@example.ie');
+    const placeOrder = screen.getByRole('button', { name: 'Place order' });
+    await vi.waitFor(() => expect(placeOrder).toBeEnabled(), { timeout: 2000 });
+    await userEvent.click(placeOrder);
+
+    expect(await screen.findByText(`Order ${paidOrder.id}`)).toBeInTheDocument();
+    const create = fetchMock.mock.calls.find(
+      ([url, init]) => url === '/api/orders' && init?.method === 'POST',
+    );
+    expect(JSON.parse(create![1]!.body as string)).toMatchObject({
+      email: 'aoife.murphy@example.ie',
+      items: [{ productId: 'prod_001', quantity: 1 }],
+    });
+    expect(JSON.parse(localStorage.getItem(CART_KEY)!)).toEqual([]);
   });
 });

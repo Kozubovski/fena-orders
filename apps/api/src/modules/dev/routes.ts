@@ -35,10 +35,14 @@ const createCouponSchema = z.object({
   expired: z.boolean().default(false),
 });
 
-const updateCouponSchema = z.object({
-  expired: z.boolean().optional(),
-  redeemed: z.boolean().optional(),
-});
+const updateCouponSchema = z
+  .object({
+    expired: z.boolean().optional(),
+    redeemed: z.boolean().optional(),
+  })
+  .refine((change) => change.expired !== undefined || change.redeemed !== undefined, {
+    message: 'Provide expired or redeemed',
+  });
 
 function toCouponResponse(coupon: DiscountCoupon): z.infer<typeof couponSchema> {
   return {

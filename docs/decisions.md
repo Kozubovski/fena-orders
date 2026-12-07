@@ -32,7 +32,7 @@
 
 - Context: writing to Postgres and Redis is not atomic; a crash between them loses or duplicates jobs.
 - Decision: API writes an outbox row in the business transaction; worker relay turns it into a job.
-- Why: no lost emails/expiries; relay is safe with many workers (`FOR UPDATE SKIP LOCKED`, job ids).
+- Why: no lost emails/expiries; relay is safe with many workers: it claims rows with a short lease (`FOR UPDATE SKIP LOCKED` in one statement), enqueues outside any transaction with a timeout, and job ids make a repeat harmless. A crashed relay's rows come back when the lease expires.
 - Trade-off: small delay (poll interval), outbox table needs cleanup.
 
 ## 6. Conditional UPDATEs instead of locks or version columns
@@ -52,6 +52,6 @@
 ## 8. Polling instead of WebSockets
 
 - Context: UI needs to see async changes (email sent, refund done, expiry).
-- Decision: React Query polls the order every 2 s only while it is settling.
+- Decision: React Query polls the order every 2 s while it is settling, and the orders list every 5 s while any listed order is (plus on window focus).
 - Why: stateless API, works behind any LB, no extra infra.
-- Trade-off: up to 2 s latency and some extra requests; SSE/WebSockets for scale.
+- Trade-off: up to 2–5 s latency and some extra requests; SSE/WebSockets for scale.

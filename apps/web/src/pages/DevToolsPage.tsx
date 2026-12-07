@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useAddDevCoupon, useDevCustomers, useUpdateDevCoupon } from '../api/hooks';
+import { useAddDevCoupon, useDevCustomers, useUpdateDevCoupon } from '../api/dev';
 import type { DevCoupon, DevCustomer } from '../api/types';
 import { EmptyState } from '../components/EmptyState';
 import { ErrorText } from '../components/ErrorText';

@@ -7,7 +7,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { api } from './client';
-import type { DevCouponChange, OrderDetail } from './types';
+import type { OrderList, OrderSummary } from './types';
 
 export function useProducts() {
   return useQuery({ queryKey: ['products'], queryFn: api.products });
@@ -34,22 +34,31 @@ export function useCreateOrder() {
   });
 }
 
-export function useOrders(email?: string) {
-  return useInfiniteQuery({
-    queryKey: ['orders', email ?? ''],
-    queryFn: ({ pageParam }) => api.orders(email, pageParam ?? undefined),
-    initialPageParam: null as string | null,
-    getNextPageParam: (page) => page.nextCursor,
-  });
-}
-
-function isSettling(order: OrderDetail) {
+function isSettling(
+  order: Pick<OrderSummary, 'paymentStatus' | 'emailStatus' | 'refundEmailStatus'>,
+) {
   return (
     order.paymentStatus === 'pending' ||
     order.paymentStatus === 'refund_pending' ||
     order.emailStatus === 'pending' ||
     order.refundEmailStatus === 'pending'
   );
+}
+
+export function ordersRefetchInterval(pages: OrderList[] = []) {
+  return pages.some((page) => page.orders.some(isSettling)) ? 5000 : false;
+}
+
+export function useOrders(email?: string) {
+  return useInfiniteQuery({
+    queryKey: ['orders', email ?? ''],
+    queryFn: ({ pageParam }) => api.orders(email, pageParam ?? undefined),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+    // Statuses change in the background (payment, expiry, refund, emails), so keep them fresh.
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) => ordersRefetchInterval(query.state.data?.pages),
+  });
 }
 
 export function useOrder(id: string) {
@@ -84,29 +93,4 @@ export function useRefundOrder(id: string) {
       queryClient.invalidateQueries({ queryKey: ['orders'] });
     },
   });
-}
-
-export function useDevCustomers() {
-  return useQuery({ queryKey: ['dev', 'customers'], queryFn: api.devCustomers, retry: false });
-}
-
-function useDevMutation<T, R>(mutationFn: (input: T) => Promise<R>) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['dev'] });
-      queryClient.invalidateQueries({ queryKey: ['quote'] });
-    },
-  });
-}
-
-export function useAddDevCoupon() {
-  return useDevMutation(api.addDevCoupon);
-}
-
-export function useUpdateDevCoupon() {
-  return useDevMutation(({ id, change }: { id: string; change: DevCouponChange }) =>
-    api.updateDevCoupon(id, change),
-  );
 }
