@@ -82,8 +82,8 @@ export async function relayOutboxBatch(
     .for('update', { skipLocked: true });
   const leaseSeconds = options.leaseSeconds ?? LEASE_SECONDS;
   const enqueueTimeoutMs = options.enqueueTimeoutMs ?? 5000;
-  // Stop early enough that even a slow last enqueue ends before the lease does,
-  // so no other relay can claim a row this one is still working on.
+  // Stop early so the batch normally ends before the lease does. A takeover is still possible
+  // (the timeout does not cancel the Redis call, the DB write may lag); job ids absorb it.
   const stopAt = Date.now() + leaseSeconds * 1000 - enqueueTimeoutMs - 1000;
   const messages = await db
     .update(outbox)

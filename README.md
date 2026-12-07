@@ -80,7 +80,7 @@ Port conflict with a local Postgres/Redis? Change `POSTGRES_PORT`/`REDIS_PORT` a
 `pnpm scale:up` runs a separate `fena-scale` stack: a one-shot `migrate` service (migrations only), 2 API replicas behind nginx on http://localhost:8080, 2 workers, own Postgres/Redis, Mailpit UI on http://localhost:8026. It does not touch the dev stack ports. Seeding is destructive, so it is a separate step: run `pnpm scale:seed` once after the first `scale:up`.
 
 - Every API response has an `x-instance-id` header; `curl -i localhost:8080/health` alternates between replicas.
-- Workers share the queues: each job runs once, the expiry sweeper is one BullMQ job scheduler, the outbox relay claims rows with a lease (`FOR UPDATE SKIP LOCKED`), so each message is enqueued by one relay.
+- Workers share the queues: each job runs once, the expiry sweeper is one BullMQ job scheduler, the outbox relay claims rows with a lease (`FOR UPDATE SKIP LOCKED`); if two relays ever enqueue the same message, the fixed job id keeps one job.
 - Stop one worker (`docker stop fena-scale-worker-1`) and the other keeps processing.
 
 ## Tests
