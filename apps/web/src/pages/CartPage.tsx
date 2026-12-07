@@ -1,4 +1,5 @@
 import { quoteRequestSchema, type QuoteRequest } from '@fena/shared';
+import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useCreateOrder, useProducts, useQuote } from '../api/hooks';
 import { useCart } from '../cart/context';
@@ -42,11 +43,12 @@ export function CartPage() {
   const navigate = useNavigate();
   const createOrder = useCreateOrder();
 
-  const request = buildRequest(email, couponCode, items);
+  // A stable object lets the debounce settle instead of restarting on every render.
+  const request = useMemo(() => buildRequest(email, couponCode, items), [email, couponCode, items]);
   const debouncedRequest = useDebouncedValue(request);
   const quote = useQuote(debouncedRequest);
 
-  const settled = JSON.stringify(request) === JSON.stringify(debouncedRequest);
+  const settled = request === debouncedRequest;
   const quoteError = settled ? quote.error : null;
   const code = quoteError ? errorCode(quoteError) : null;
   const emailError = code && EMAIL_ERRORS.includes(code) ? errorMessage(code) : null;

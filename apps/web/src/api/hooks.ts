@@ -1,5 +1,11 @@
 import type { PaymentOutcome, QuoteRequest } from '@fena/shared';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { api } from './client';
 import type { DevCouponChange, OrderDetail } from './types';
 
@@ -29,7 +35,12 @@ export function useCreateOrder() {
 }
 
 export function useOrders(email?: string) {
-  return useQuery({ queryKey: ['orders', email ?? ''], queryFn: () => api.orders(email) });
+  return useInfiniteQuery({
+    queryKey: ['orders', email ?? ''],
+    queryFn: ({ pageParam }) => api.orders(email, pageParam ?? undefined),
+    initialPageParam: null as string | null,
+    getNextPageParam: (page) => page.nextCursor,
+  });
 }
 
 function isSettling(order: OrderDetail) {

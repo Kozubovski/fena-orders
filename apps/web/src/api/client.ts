@@ -5,7 +5,7 @@ import type {
   DevCustomer,
   NewDevCoupon,
   OrderDetail,
-  OrderSummary,
+  OrderList,
   PaymentResponse,
   Product,
   QuoteResponse,
@@ -52,8 +52,13 @@ export const api = {
   products: () => request<Product[]>('/products'),
   quote: (body: QuoteRequest) => request<QuoteResponse>('/orders/quote', { method: 'POST', body }),
   createOrder: (body: QuoteRequest) => request<OrderDetail>('/orders', { method: 'POST', body }),
-  orders: (email?: string) =>
-    request<OrderSummary[]>(email ? `/orders?email=${encodeURIComponent(email)}` : '/orders'),
+  orders: (email?: string, cursor?: string) => {
+    const params = new URLSearchParams();
+    if (email) params.set('email', email);
+    if (cursor) params.set('cursor', cursor);
+    const query = params.toString();
+    return request<OrderList>(query ? `/orders?${query}` : '/orders');
+  },
   order: (id: string) => request<OrderDetail>(`/orders/${id}`),
   pay: (id: string, outcome: PaymentOutcome) =>
     request<PaymentResponse>(`/orders/${id}/payments`, { method: 'POST', body: { outcome } }),

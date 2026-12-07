@@ -11,6 +11,7 @@
     "infra:up": "docker compose up -d --wait",
     "infra:down": "docker compose down",
     "scale:up": "docker compose --env-file docker/scale.env -f docker-compose.yml -f docker-compose.scale.yml up -d --build --wait",
+    "scale:seed": "docker compose --env-file docker/scale.env -f docker-compose.yml -f docker-compose.scale.yml run --rm seed",
     "scale:down": "docker compose --env-file docker/scale.env -f docker-compose.yml -f docker-compose.scale.yml down -v",
     "lint": "eslint .",
     "format": "prettier --write .",

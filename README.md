@@ -71,12 +71,13 @@ Port conflict with a local Postgres/Redis? Change `POSTGRES_PORT`/`REDIS_PORT` a
 | `pnpm db:generate`                               | Generates a migration from schema changes       |
 | `pnpm --filter @fena/worker emails:retry-failed` | Re-queues permanently failed emails             |
 | `pnpm scale:up` / `down`                         | Multi-instance mode in Docker (see below)       |
+| `pnpm scale:seed`                                | Replaces all scale-stack data with seed data    |
 | `pnpm test`                                      | All tests (DB and Redis tests start containers) |
 | `pnpm check`                                     | Lint, format check, typecheck and tests         |
 
 ## Multi-instance mode
 
-`pnpm scale:up` runs a separate `fena-scale` stack: a one-shot `migrate` service, 2 API replicas behind nginx on http://localhost:8080, 2 workers, own Postgres/Redis, Mailpit UI on http://localhost:8026. It does not touch the dev stack ports.
+`pnpm scale:up` runs a separate `fena-scale` stack: a one-shot `migrate` service (migrations only), 2 API replicas behind nginx on http://localhost:8080, 2 workers, own Postgres/Redis, Mailpit UI on http://localhost:8026. It does not touch the dev stack ports. Seeding is destructive, so it is a separate step: run `pnpm scale:seed` once after the first `scale:up`.
 
 - Every API response has an `x-instance-id` header; `curl -i localhost:8080/health` alternates between replicas.
 - Workers share the queues: each job runs once, the expiry sweeper is one BullMQ job scheduler, the outbox relay uses `FOR UPDATE SKIP LOCKED`.
@@ -84,16 +85,16 @@ Port conflict with a local Postgres/Redis? Change `POSTGRES_PORT`/`REDIS_PORT` a
 
 ## Tests
 
-| Area               | Scenarios                                                                                                                                                                         |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Pricing (`shared`) | GB 20% / IE 23% VAT, GB delivery in EUR, whole-order and category coupons, half-up rounding, missing price, totals = sum of lines                                                 |
-| Orders API         | Quote has no side effects, stock reservation and rollback, backorder, last unit sold once under concurrent orders, coupon ownership/expiry/category/single use, validation errors |
-| Payments API       | Success, failure then retry, payment after expiry, double payment                                                                                                                 |
-| Refunds API        | Paid only, single refund, 404s                                                                                                                                                    |
-| Dev tools API      | Add coupon, duplicate code, used/expired/release, off unless enabled                                                                                                              |
-| Worker             | Outbox relay (no duplicate jobs, backoff), expiry idempotency, refund returns stock once, confirmation and refund emails sent once, retries, permanent failure                    |
-| Web                | Cart reducer and persistence, quote errors, order summary, available actions, money format, quantity stepper, product card, category filter, test tools page                      |
-| Seed data          | Matches source schemas, unique ids, emails and coupon codes                                                                                                                       |
+| Area               | Scenarios                                                                                                                                                                                                                                                                                                                         |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Pricing (`shared`) | GB 20% / IE 23% VAT, GB delivery in EUR, whole-order and category coupons, half-up rounding, missing price, totals = sum of lines                                                                                                                                                                                                 |
+| Orders API         | Quote has no side effects, stock reservation and rollback, backorder, last unit sold once under concurrent orders, coupon ownership/expiry/category/single use, quantity limit after merging duplicate lines, cursor pagination, validation errors                                                                                |
+| Payments API       | Success, failure then retry, payment after expiry, double payment                                                                                                                                                                                                                                                                 |
+| Refunds API        | Paid only, single refund under concurrent requests, 404s                                                                                                                                                                                                                                                                          |
+| Dev tools API      | Add coupon, duplicate code, used/expired/release, off unless enabled                                                                                                                                                                                                                                                              |
+| Worker             | Outbox relay (no duplicate jobs, backoff), expiry idempotency, refund returns stock once (also when completed concurrently), stuck refunds finished by the sweeper, emails not resent after `sent`, stable Message-ID on resend, retries, permanent failure, payment → relay → email job → `sent` with an SMTP failure in between |
+| Web                | Cart reducer and persistence, quote errors, cart stops re-rendering once the quote settles, order summary, available actions, money format, quantity stepper, product card, category filter, orders Load more, test tools page                                                                                                    |
+| Seed data          | Matches source schemas, unique ids, emails and coupon codes                                                                                                                                                                                                                                                                       |
 
 API and worker tests run against real PostgreSQL and Redis (Testcontainers), because the important bugs are in transactions and races. Run `pnpm test` (Docker must be running) or `pnpm check`.
 

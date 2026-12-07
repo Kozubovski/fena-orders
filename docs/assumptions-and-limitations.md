@@ -6,6 +6,7 @@
 - Discount and VAT are rounded half-up per line; order totals are the sum of lines.
 - Currency and delivery country come from the customer profile, not from the request.
 - Products without a price in the customer's currency cannot be ordered.
+- Quantity is 1–100 per product per order; duplicate lines are summed before the check (400 otherwise).
 - One coupon per order. Coupons belong to a customer (same code can exist for different customers).
 - A category coupon needs at least one matching line and discounts only those lines; a whole-order coupon discounts every line.
 - Coupon is reserved at order creation, released on expiry, kept (used) after a refund.
@@ -15,13 +16,14 @@
 - Payment after the deadline is rejected and the order is expired.
 - Refunds are full, only for paid orders, processed asynchronously.
 - Counters: `completedOrdersCount` +1 on successful payment, `abandonedOrdersCount` +1 on expiry.
-- The confirmation email is sent once per paid order; payment never depends on the email.
+- One confirmation email per paid order, delivered at least once: payment never depends on the email.
 - No authentication: the email identifies the customer.
-- Refund confirmation email is an addition beyond the PDF: sent once after a refund completes, tracked separately (`refund_email_status`).
+- Refund confirmation email is an addition beyond the PDF: sent after a refund completes (same delivery rules), tracked separately (`refund_email_status`).
 - Test tools (`/dev` page, `/dev/*` endpoints, dev bar, Mailpit links) are also beyond the PDF and exist only for local testing. They would not exist in production: the endpoints are unauthenticated and off unless `DEV_TOOLS_ENABLED=true`, and the dev bar and Mailpit links are left out of production builds.
 
 ## Limitations
 
+- Emails are at-least-once. If the worker crashes after SMTP accepts a message but before `sent` is saved, the retry sends it again. Exactly-once to SMTP is not possible; each email has a stable `Message-ID` (`<confirmation-{orderId}@…>`) so receivers can deduplicate, and production would add the provider's idempotency key.
 - No auth: anyone who knows an email can create orders and see order history for it.
 - Email enumeration: an unknown email returns a specific error.
 - No idempotency keys on create/pay; double submit is guarded by state, not by key.

@@ -16,14 +16,19 @@ services:
     image: fena-api
     environment: *app-env
     working_dir: /app/packages/db
-    command:
-      [
-        'sh',
-        '-c',
-        'node_modules/.bin/tsx scripts/migrate.ts && node_modules/.bin/tsx scripts/seed.ts',
-      ]
+    command: ['node_modules/.bin/tsx', 'scripts/migrate.ts']
     depends_on:
       postgres: { condition: service_healthy }
+
+  # Destructive (truncates all tables), so it only runs on demand: pnpm scale:seed
+  seed:
+    image: fena-api
+    profiles: [seed]
+    environment: *app-env
+    working_dir: /app/packages/db
+    command: ['node_modules/.bin/tsx', 'scripts/seed.ts']
+    depends_on:
+      migrate: { condition: service_completed_successfully }
 
   api:
     build: { context: ., target: api }

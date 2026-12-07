@@ -20,6 +20,7 @@
 ## Email
 
 - [ ] Real provider (SES, Postmark…) with SPF/DKIM/DMARC
+- [ ] Provider idempotency key per email to close the at-least-once resend window
 - [ ] Bounce and complaint handling; templates with i18n
 - [ ] Alert and admin view for permanently failed emails
 
@@ -28,6 +29,7 @@
 - [ ] Managed Postgres with backups, PITR and a read replica
 - [ ] Migrations in CI/CD before deploy, backward compatible
 - [ ] Outbox and completed-job cleanup; data retention policy (GDPR)
+- [ ] Indexes on `orders (created_at, id)` and `(email, created_at, id)` for the paged order list
 - [ ] Money and order audit trail
 
 ## Observability

@@ -110,6 +110,7 @@ describe('sendOrderConfirmation', () => {
       from: 'orders@fena.local',
       to: 'oliver.bennett@example.co.uk',
       subject: `Order confirmation ${orderId}`,
+      messageId: `<confirmation-${orderId}@fena.local>`,
     });
     expect((await readState(ctx.db, orderId)).order).toMatchObject({
       emailStatus: 'sent',
@@ -143,6 +144,18 @@ describe('sendOrderConfirmation', () => {
     expect(await sendOrderConfirmation(ctx.db, transport, orderId, options)).toBe('already_sent');
 
     expect(sendMail).toHaveBeenCalledOnce();
+  });
+
+  it('resends with the same Message-ID when the sent status was not saved', async () => {
+    const orderId = await insertPaidOrder();
+    const { sendMail, transport } = fakeTransport();
+
+    await sendOrderConfirmation(ctx.db, transport, orderId, options);
+    await ctx.db.update(orders).set({ emailStatus: 'pending' }).where(eq(orders.id, orderId));
+    expect(await sendOrderConfirmation(ctx.db, transport, orderId, options)).toBe('sent');
+
+    expect(sendMail).toHaveBeenCalledTimes(2);
+    expect(sendMail.mock.calls[1]![0].messageId).toBe(sendMail.mock.calls[0]![0].messageId);
   });
 
   it('fails without sending when the simulated failure rate hits', async () => {
@@ -206,6 +219,7 @@ describe('sendRefundConfirmation', () => {
     expect(sendMail.mock.calls[0]![0]).toMatchObject({
       to: 'oliver.bennett@example.co.uk',
       subject: `Your refund for order #${orderId.slice(0, 8)}`,
+      messageId: `<refund-${orderId}@fena.local>`,
     });
     expect((await readState(ctx.db, orderId)).order).toMatchObject({
       refundEmailStatus: 'sent',

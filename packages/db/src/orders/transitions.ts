@@ -123,3 +123,29 @@ export async function completeRefund(db: Db, orderId: string): Promise<CompleteR
     return 'refunded';
   });
 }
+
+export async function completeStaleRefunds(
+  db: Db,
+  staleAfterMs: number,
+  limit = 100,
+): Promise<number> {
+  const stale = await db
+    .select({ id: orders.id })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.paymentStatus, 'refund_pending'),
+        lte(orders.updatedAt, sql`now() - make_interval(secs => ${staleAfterMs / 1000})`),
+      ),
+    )
+    .orderBy(asc(orders.updatedAt))
+    .limit(limit);
+
+  let refunded = 0;
+  for (const { id } of stale) {
+    if ((await completeRefund(db, id)) === 'refunded') {
+      refunded += 1;
+    }
+  }
+  return refunded;
+}

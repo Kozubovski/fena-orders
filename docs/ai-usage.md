@@ -41,6 +41,14 @@ A designed version with a timeline and decision cards: [ai-usage.pdf](ai-usage.p
 
 - After each step the AI checked the result against the PDF and listed the gaps. A final review from a clean clone checked that the README setup works and that docs match code.
 - I reviewed the UI from screenshots and in the browser, and kept the docs to the essentials.
+- Before submitting, I requested a second, independent AI review of the whole repo focused on edge cases and reliability. I checked each finding myself and had them all fixed with tests:
+  - A crash after SMTP accepts an email resends it: delivery is documented as at-least-once and each email has a stable `Message-ID`.
+  - The multi-instance `migrate` step also ran the destructive seed: seeding is now a separate `pnpm scale:seed`.
+  - A refund whose job is lost stayed in `refund_pending`: the sweeper finishes it.
+  - The orders list stopped at 20: keyset pagination with **Load more**.
+  - Two cart lines of the same product could get past the 100 limit: the limit is checked after merging.
+  - The cart re-rendered every 400 ms after the quote settled: the quote request is memoized.
+  - The double refund test ran sequentially: it is now concurrent.
 
 ## Fixing
 
@@ -53,7 +61,7 @@ Bugs found while running and testing, fixed with AI help:
 
 ## Verification
 
-- 144 automated tests. API and worker tests run against real Postgres and Redis (Testcontainers). They include race tests: the last unit is sold once, pay vs expiry, double refund.
+- 155 automated tests. API and worker tests run against real Postgres and Redis (Testcontainers). They include race tests: the last unit is sold once, pay vs expiry, concurrent refund requests. One test runs the whole email path (payment → outbox relay → queue → worker → `sent`) with an SMTP failure in between.
 - `pnpm check` (lint, format, typecheck, tests) after every step.
 - Manual checks in the browser and Mailpit, with screenshots. Multi-instance mode was checked through the `x-instance-id` header and by stopping one worker.
 

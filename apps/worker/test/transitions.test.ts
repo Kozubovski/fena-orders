@@ -1,5 +1,6 @@
 import {
   completeRefund,
+  completeStaleRefunds,
   expireOrder,
   expireOverdueOrders,
   orders,
@@ -132,6 +133,36 @@ describe('order transitions', () => {
       expect(messages).toHaveLength(1);
       expect(messages[0]!.payload).toEqual({ orderId });
       expect((await readState(ctx.db, orderId)).order.refundEmailStatus).toBe('pending');
+    });
+
+    it('returns stock once when two workers complete the same refund at once', async () => {
+      const orderId = await insertPaidOrder();
+      await requestRefund(ctx.db, orderId);
+
+      const results = await Promise.all([
+        completeRefund(ctx.db, orderId),
+        completeRefund(ctx.db, orderId),
+      ]);
+
+      expect(results.sort()).toEqual(['refunded', 'skipped']);
+      expect((await readState(ctx.db, orderId)).stock).toBe(60);
+    });
+
+    it('lets the sweeper finish refunds stuck in refund_pending', async () => {
+      const stuck = await insertPaidOrder();
+      const fresh = await insertPaidOrder();
+      await requestRefund(ctx.db, stuck);
+      await requestRefund(ctx.db, fresh);
+      await ctx.db
+        .update(orders)
+        .set({ updatedAt: sql`now() - interval '10 minutes'` })
+        .where(eq(orders.id, stuck));
+
+      expect(await completeStaleRefunds(ctx.db, 5 * 60_000)).toBe(1);
+      expect(await completeStaleRefunds(ctx.db, 5 * 60_000)).toBe(0);
+
+      expect((await readState(ctx.db, stuck)).order.paymentStatus).toBe('refunded');
+      expect((await readState(ctx.db, fresh)).order.paymentStatus).toBe('refund_pending');
     });
 
     it('does not refund an order that was not requested', async () => {

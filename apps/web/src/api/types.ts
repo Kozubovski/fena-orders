@@ -34,6 +34,8 @@ export type OrderSummary = {
   expiresAt: string;
 };
 
+export type OrderList = { orders: OrderSummary[]; nextCursor: string | null };
+
 export type OrderItem = {
   productId: string;
   productName: string;

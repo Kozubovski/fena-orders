@@ -252,12 +252,43 @@ describe('orders API', () => {
         url: `/orders?email=${encodeURIComponent('OLIVER.bennett@example.co.uk')}`,
       });
 
-      expect(all.json()).toHaveLength(3);
-      expect(filtered.json().map((order: { id: string }) => order.id)).toEqual([
+      expect(all.json().orders).toHaveLength(3);
+      expect(all.json().nextCursor).toBeNull();
+      expect(filtered.json().orders.map((order: { id: string }) => order.id)).toEqual([
         second.json().id,
         first.json().id,
       ]);
-      expect(filtered.json()[1]).toMatchObject({ itemCount: 2, paymentStatus: 'pending' });
+      expect(filtered.json().orders[1]).toMatchObject({ itemCount: 2, paymentStatus: 'pending' });
+    });
+
+    it('pages through orders with a cursor without gaps or repeats', async () => {
+      const created: string[] = [];
+      for (let i = 0; i < 5; i += 1) {
+        const response = await post('/orders', {
+          email: OLIVER,
+          items: [{ productId: 'prod_010', quantity: 1 }],
+        });
+        created.unshift(response.json().id);
+      }
+
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const query: string = cursor ? `&cursor=${cursor}` : '';
+        const page = await ctx.app.inject({ method: 'GET', url: `/orders?limit=2${query}` });
+        const body = page.json();
+        expect(body.orders.length).toBeLessThanOrEqual(2);
+        seen.push(...body.orders.map((order: { id: string }) => order.id));
+        cursor = body.nextCursor;
+      } while (cursor);
+
+      expect(seen).toEqual(created);
+    });
+
+    it('returns 400 for a malformed cursor', async () => {
+      const response = await ctx.app.inject({ method: 'GET', url: '/orders?cursor=abc' });
+
+      expect(response.statusCode).toBe(400);
     });
 
     it('returns order details by id', async () => {
@@ -305,6 +336,22 @@ describe('orders API', () => {
           details: expect.any(Array),
         },
       });
+    });
+
+    it('rejects duplicate lines that add up to more than 100 units', async () => {
+      const response = await post('/orders/quote', {
+        email: OLIVER,
+        items: [
+          { productId: 'prod_001', quantity: 100 },
+          { productId: 'prod_001', quantity: 100 },
+        ],
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(response.json().error.code).toBe('validation_error');
+      expect(JSON.stringify(response.json().error.details)).toContain(
+        'Total quantity for prod_001 must be at most 100',
+      );
     });
   });
 });

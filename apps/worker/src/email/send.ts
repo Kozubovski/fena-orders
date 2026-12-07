@@ -27,6 +27,11 @@ function statusValue(kind: EmailKind, status: EmailStatus) {
   return kind === 'confirmation' ? { emailStatus: status } : { refundEmailStatus: status };
 }
 
+export function messageIdFor(kind: EmailKind, orderId: string, from: string) {
+  const domain = from.split('@')[1] ?? 'localhost';
+  return `<${kind}-${orderId}@${domain}>`;
+}
+
 async function sendOrderEmail(
   db: Db,
   transport: MailTransport,
@@ -80,7 +85,14 @@ async function sendOrderEmail(
     throw new SimulatedEmailFailure();
   }
 
-  await transport.sendMail({ from: options.from, to: order.email, ...email });
+  // Delivery is at-least-once: a crash after SMTP accepts and before the update below resends,
+  // so the Message-ID is stable per order and kind to let receivers deduplicate.
+  await transport.sendMail({
+    from: options.from,
+    to: order.email,
+    messageId: messageIdFor(kind, orderId, options.from),
+    ...email,
+  });
 
   await db
     .update(orders)

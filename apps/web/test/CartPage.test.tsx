@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
+import { Profiler } from 'react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,16 +36,21 @@ describe('CartPage', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shows an unknown email error under the email field', async () => {
+  const renderPage = (onRender: () => void = () => {}) =>
     render(
       <QueryClientProvider client={new QueryClient()}>
         <CartProvider>
           <MemoryRouter>
-            <CartPage />
+            <Profiler id="cart" onRender={onRender}>
+              <CartPage />
+            </Profiler>
           </MemoryRouter>
         </CartProvider>
       </QueryClientProvider>,
     );
+
+  it('shows an unknown email error under the email field', async () => {
+    renderPage();
 
     expect(await screen.findByText('Oslo 3-Seater Sofa')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Email'), 'nobody@example.com');
@@ -57,5 +63,25 @@ describe('CartPage', () => {
     expect(error).toHaveAttribute('id', 'email-error');
     expect(screen.getByLabelText('Email')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByRole('button', { name: 'Place order' })).toBeDisabled();
+  });
+
+  it('stops re-rendering once the quote request has settled', async () => {
+    let commits = 0;
+    renderPage(() => {
+      commits += 1;
+    });
+
+    await userEvent.type(screen.getByLabelText('Email'), 'nobody@example.com');
+    await screen.findByText(
+      'We could not find a customer with this email address.',
+      {},
+      {
+        timeout: 2000,
+      },
+    );
+    const settledCommits = commits;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+
+    expect(commits).toBe(settledCommits);
   });
 });

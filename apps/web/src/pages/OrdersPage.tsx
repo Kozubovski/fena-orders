@@ -16,6 +16,7 @@ export function OrdersPage() {
   const [email, setEmail] = useState(savedEmail);
   const debouncedEmail = useDebouncedValue(email.trim());
   const orders = useOrders(debouncedEmail || undefined);
+  const rows = orders.data?.pages.flatMap((page) => page.orders);
 
   return (
     <>
@@ -32,14 +33,14 @@ export function OrdersPage() {
 
       {orders.isPending && <PanelSkeleton label="Loading orders" />}
       <ErrorText error={orders.error} />
-      {orders.data?.length === 0 && (
+      {rows?.length === 0 && (
         <EmptyState title="No orders found">
           <Link to="/" className="button primary">
             Browse products
           </Link>
         </EmptyState>
       )}
-      {orders.data && orders.data.length > 0 && (
+      {rows && rows.length > 0 && (
         <table className="stack-table orders-table">
           <thead>
             <tr>
@@ -52,7 +53,7 @@ export function OrdersPage() {
             </tr>
           </thead>
           <tbody>
-            {orders.data.map((order) => (
+            {rows.map((order) => (
               <tr key={order.id}>
                 <td data-label="Created">{dateFormat.format(new Date(order.createdAt))}</td>
                 <td data-label="Order">
@@ -70,6 +71,17 @@ export function OrdersPage() {
             ))}
           </tbody>
         </table>
+      )}
+      {orders.hasNextPage && (
+        <div className="load-more">
+          <button
+            type="button"
+            onClick={() => orders.fetchNextPage()}
+            disabled={orders.isFetchingNextPage}
+          >
+            {orders.isFetchingNextPage ? 'Loading…' : 'Load more'}
+          </button>
+        </div>
       )}
     </>
   );

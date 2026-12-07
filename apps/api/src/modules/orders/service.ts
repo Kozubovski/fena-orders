@@ -24,7 +24,7 @@ import {
 } from '@fena/shared';
 import { and, asc, desc, eq, gt, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { AppError } from '../../errors';
-import type { OrderDetail, OrderSummary, PaymentResponse, QuoteResponse } from './schemas';
+import type { OrderDetail, OrderList, PaymentResponse, QuoteResponse } from './schemas';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type DbOrTx = Db | Tx;
@@ -280,8 +280,14 @@ export async function createOrder(
 
 export async function listOrders(
   db: Db,
-  query: { email?: string; limit: number },
-): Promise<OrderSummary[]> {
+  query: { email?: string; limit: number; cursor?: string },
+): Promise<OrderList> {
+  // Keyset on (created_at, id): the cursor is the last id of the previous page.
+  const afterCursor = query.cursor
+    ? sql`(${orders.createdAt}, ${orders.id}) < (
+        select o.created_at, o.id from ${orders} o where o.id = ${query.cursor}
+      )`
+    : undefined;
   const rows = await db
     .select({
       id: orders.id,
@@ -301,15 +307,19 @@ export async function listOrders(
       )`,
     })
     .from(orders)
-    .where(query.email ? eq(orders.email, query.email) : undefined)
+    .where(and(query.email ? eq(orders.email, query.email) : undefined, afterCursor))
     .orderBy(desc(orders.createdAt), desc(orders.id))
-    .limit(query.limit);
+    .limit(query.limit + 1);
 
-  return rows.map((row) => ({
-    ...row,
-    createdAt: row.createdAt.toISOString(),
-    expiresAt: row.expiresAt.toISOString(),
-  }));
+  const page = rows.slice(0, query.limit);
+  return {
+    orders: page.map((row) => ({
+      ...row,
+      createdAt: row.createdAt.toISOString(),
+      expiresAt: row.expiresAt.toISOString(),
+    })),
+    nextCursor: rows.length > query.limit ? page.at(-1)!.id : null,
+  };
 }
 
 export async function getOrder(db: Db, id: string): Promise<OrderDetail> {

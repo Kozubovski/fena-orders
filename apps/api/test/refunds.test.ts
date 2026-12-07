@@ -59,6 +59,16 @@ describe('POST /orders/:id/refund', () => {
     expect(await refundMessages()).toHaveLength(1);
   });
 
+  it('accepts only one of two concurrent refund requests', async () => {
+    const orderId = await createOrder();
+    await pay(orderId);
+
+    const responses = await Promise.all([refund(orderId), refund(orderId)]);
+
+    expect(responses.map((r) => r.statusCode).sort()).toEqual([202, 409]);
+    expect(await refundMessages()).toHaveLength(1);
+  });
+
   it.each(['pending', 'expired', 'refunded'] as const)(
     'rejects a refund for a %s order',
     async (paymentStatus) => {

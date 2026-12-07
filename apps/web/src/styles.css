@@ -826,6 +826,12 @@ th {
   background: transparent;
 }
 
+.load-more {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-4);
+}
+
 .item-product {
   display: inline-flex;
   align-items: center;

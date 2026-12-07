@@ -4,8 +4,8 @@ import { z } from 'zod';
 import {
   errorResponseSchema,
   listOrdersQuerySchema,
+  orderListSchema,
   orderDetailSchema,
-  orderSummarySchema,
   paymentResponseSchema,
   quoteResponseSchema,
 } from './schemas';
@@ -56,7 +56,7 @@ export const orderRoutes: FastifyPluginAsyncZod = async (app) => {
       schema: {
         tags: ['orders'],
         querystring: listOrdersQuerySchema,
-        response: { 200: z.array(orderSummarySchema), 400: errorResponseSchema },
+        response: { 200: orderListSchema, 400: errorResponseSchema },
       },
     },
     async (request) => listOrders(app.db, request.query),

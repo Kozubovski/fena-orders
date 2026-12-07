@@ -54,13 +54,17 @@ Local and `pnpm scale:up` run the same shape with nginx as LB, Mailpit as email 
 
 1. Payment attempt recorded. Failure: order stays `pending` until expiry.
 2. Success: conditional update `pending → paid` only if not expired; customer counter + outbox `order.confirmation_email` in the same transaction.
-3. Relay enqueues the email job (job id = order id, no duplicates); worker sends and marks `email_status = sent`.
+3. Relay enqueues the email job (job id = order id, no duplicates); worker sends (stable `Message-ID`, at-least-once) and marks `email_status = sent`.
 
 **Expiry + sweeper**
 
 1. Relay schedules a delayed `order.expire` job at `expires_at`.
 2. Worker: conditional update `pending → expired/cancelled`, returns stock, releases coupon, increments abandoned counter.
-3. Sweeper (every 60 s) expires anything overdue that missed its job. Both paths are idempotent.
+3. Sweeper (every 60 s) expires anything overdue that missed its job and finishes refunds stuck in `refund_pending` for over 5 minutes (e.g. job attempts exhausted). All paths are idempotent.
+
+**Order list** (`GET /orders`)
+
+1. Newest first, keyset pagination on `(created_at, id)`: the response has `nextCursor` (the last order id), passed back as `?cursor=`. The Orders page shows **Load more**.
 
 **Refund** (`POST /orders/:id/refund`)
 

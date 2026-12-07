@@ -1,4 +1,10 @@
-import { completeRefund, expireOrder, expireOverdueOrders, type Db } from '@fena/db';
+import {
+  completeRefund,
+  completeStaleRefunds,
+  expireOrder,
+  expireOverdueOrders,
+  type Db,
+} from '@fena/db';
 import type { Job } from 'bullmq';
 import type { Logger } from 'pino';
 import {
@@ -18,6 +24,9 @@ import {
   type OrderJobData,
 } from './queue';
 
+// A refund still pending this long has lost its job (e.g. attempts exhausted); the sweeper finishes it.
+export const STALE_REFUND_MS = 5 * 60_000;
+
 export function createOrdersProcessor(db: Db, logger: Logger) {
   return async (job: Job) => {
     switch (job.name) {
@@ -35,8 +44,9 @@ export function createOrdersProcessor(db: Db, logger: Logger) {
       }
       case EXPIRY_SWEEP_JOB: {
         const expired = await expireOverdueOrders(db);
-        logger.info({ jobId: job.id, expired }, 'expiry sweep finished');
-        return expired;
+        const refunded = await completeStaleRefunds(db, STALE_REFUND_MS);
+        logger.info({ jobId: job.id, expired, refunded }, 'expiry sweep finished');
+        return { expired, refunded };
       }
       default:
         throw new Error(`Unknown job: ${job.name}`);
