@@ -32,7 +32,7 @@
 
 - Context: writing to Postgres and Redis is not atomic; a crash between them loses or duplicates jobs.
 - Decision: API writes an outbox row in the business transaction; worker relay turns it into a job.
-- Why: no lost emails/expiries; relay is safe with many workers: it claims rows with a short lease (`FOR UPDATE SKIP LOCKED` in one statement), enqueues outside any transaction with a timeout, and job ids make a repeat harmless. A crashed relay's rows come back when the lease expires.
+- Why: no lost emails/expiries; relay is safe with many workers: it claims rows with a short lease (`FOR UPDATE SKIP LOCKED` in one statement), enqueues outside any transaction with a timeout, and job ids make a repeat harmless. A relay stops a batch before its lease could expire, and a crashed relay's rows come back when the lease expires.
 - Trade-off: small delay (poll interval), outbox table needs cleanup.
 
 ## 6. Conditional UPDATEs instead of locks or version columns

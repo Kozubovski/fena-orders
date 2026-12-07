@@ -1,5 +1,5 @@
 import { outbox } from '@fena/db';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, lte, sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import {
@@ -177,5 +177,34 @@ describe('relayOutboxBatch', () => {
       .set({ availableAt: sql`now() - interval '1 second'` })
       .where(eq(outbox.id, message!.id));
     expect(await relayOutboxBatch(ctx.db, queues)).toEqual({ dispatched: 1, failed: 0 });
+  });
+
+  it('stops before the lease runs out and releases the rest of the batch', async () => {
+    await ctx.db.insert(outbox).values(
+      Array.from({ length: 5 }, () => ({
+        type: 'order.confirmation_email',
+        payload: { orderId: ORDER_ID },
+      })),
+    );
+    const slowQueues = {
+      orders: queues.orders,
+      emails: { add: () => new Promise((resolve) => setTimeout(resolve, 300)) },
+    } as unknown as Queues;
+
+    const result = await relayOutboxBatch(ctx.db, slowQueues, {
+      refundDelayMs: 0,
+      leaseSeconds: 2,
+      enqueueTimeoutMs: 400,
+    });
+
+    expect(result.failed).toBe(0);
+    expect(result.dispatched).toBeGreaterThan(0);
+    expect(result.dispatched).toBeLessThan(5);
+    const released = await ctx.db
+      .select()
+      .from(outbox)
+      .where(and(isNull(outbox.dispatchedAt), lte(outbox.availableAt, sql`now()`)));
+    expect(released).toHaveLength(5 - result.dispatched);
+    expect(released.every((row) => row.attempts === 0)).toBe(true);
   });
 });

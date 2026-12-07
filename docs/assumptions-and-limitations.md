@@ -26,7 +26,8 @@
 - Emails are at-least-once. If the worker crashes after SMTP accepts a message but before `sent` is saved, the retry sends it again. Exactly-once to SMTP is not possible; each email has a stable `Message-ID` (`<confirmation-{orderId}@…>`) so receivers can deduplicate, and production would add the provider's idempotency key.
 - No auth: anyone who knows an email can create orders and see order history for it.
 - Email enumeration: an unknown email returns a specific error.
-- No idempotency keys on create/pay; double submit is guarded by state, not by key.
+- No idempotency keys: a retried `POST /orders` (e.g. a timeout, then the client sends again) creates a second order. Payment and refund are guarded by state (a second pay or refund is rejected), not by key.
+- Request and response types are not generated from one source: the API has zod schemas, the web app keeps its own TypeScript types (domain constants, request contracts and the quote type are shared).
 - Payments and refunds are simulated; no PSP, webhooks or partial refunds.
 - One currency per customer; no currency conversion.
 - No admin UI (products, stock, failed emails are handled by seed/scripts; coupons only via the dev-only test tools).

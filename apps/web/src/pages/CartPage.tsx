@@ -1,5 +1,5 @@
 import { quoteRequestSchema, type QuoteRequest } from '@fena/shared';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useCreateOrder, useProducts, useQuote } from '../api/hooks';
 import { useCart } from '../cart/context';
@@ -51,7 +51,14 @@ export function CartPage() {
   const settled = request === debouncedRequest;
   const quoteError = settled ? quote.error : null;
   const code = quoteError ? errorCode(quoteError) : null;
-  const emailError = code && EMAIL_ERRORS.includes(code) ? errorMessage(code) : null;
+  // Shown only after the field was left, so typing is not interrupted.
+  const [emailTouched, setEmailTouched] = useState(false);
+  const emailFormatError =
+    emailTouched && !quoteRequestSchema.shape.email.safeParse(email).success
+      ? 'Enter a valid email address, e.g. name@example.com.'
+      : null;
+  const emailError =
+    emailFormatError ?? (code && EMAIL_ERRORS.includes(code) ? errorMessage(code) : null);
   const couponError = code && COUPON_ERRORS.includes(code) ? errorMessage(code) : null;
   const errorProductId = lineErrorProductId(quoteError);
   const generalError =
@@ -129,7 +136,13 @@ export function CartPage() {
             ))}
           </ul>
 
-          <form className="panel form" onSubmit={(event) => event.preventDefault()}>
+          <form
+            className="panel form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setEmailTouched(true);
+            }}
+          >
             <div className="field">
               <label htmlFor="email">Email</label>
               <input
@@ -138,6 +151,7 @@ export function CartPage() {
                 autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
+                onBlur={() => setEmailTouched(true)}
                 aria-invalid={emailError ? true : undefined}
                 aria-describedby={emailError ? 'email-error' : undefined}
               />

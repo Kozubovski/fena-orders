@@ -21,7 +21,11 @@ const LEASE_SECONDS = 30;
 const expiryScheduledSchema = z.object({ orderId: z.uuid(), expiresAt: z.iso.datetime() });
 const orderIdSchema = z.object({ orderId: z.uuid() });
 
-export type RelayOptions = { refundDelayMs: number; enqueueTimeoutMs?: number };
+export type RelayOptions = {
+  refundDelayMs: number;
+  enqueueTimeoutMs?: number;
+  leaseSeconds?: number;
+};
 
 type Handler = (queues: Queues, payload: unknown, options: RelayOptions) => Promise<void>;
 
@@ -76,17 +80,30 @@ export async function relayOutboxBatch(
     .orderBy(asc(outbox.createdAt))
     .limit(BATCH_SIZE)
     .for('update', { skipLocked: true });
+  const leaseSeconds = options.leaseSeconds ?? LEASE_SECONDS;
+  const enqueueTimeoutMs = options.enqueueTimeoutMs ?? 5000;
+  // Stop early enough that even a slow last enqueue ends before the lease does,
+  // so no other relay can claim a row this one is still working on.
+  const stopAt = Date.now() + leaseSeconds * 1000 - enqueueTimeoutMs - 1000;
   const messages = await db
     .update(outbox)
-    .set({ availableAt: sql`now() + make_interval(secs => ${LEASE_SECONDS})` })
+    .set({ availableAt: sql`now() + make_interval(secs => ${leaseSeconds})` })
     .where(inArray(outbox.id, due))
     .returning();
   messages.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
 
   const result: RelayResult = { dispatched: 0, failed: 0 };
-  for (const message of messages) {
+  for (const [index, message] of messages.entries()) {
+    if (Date.now() >= stopAt) {
+      const rest = messages.slice(index).map((row) => row.id);
+      await db
+        .update(outbox)
+        .set({ availableAt: sql`now()` })
+        .where(inArray(outbox.id, rest));
+      break;
+    }
     try {
-      await withTimeout(dispatch(queues, message, options), options.enqueueTimeoutMs ?? 5000);
+      await withTimeout(dispatch(queues, message, options), enqueueTimeoutMs);
       await db
         .update(outbox)
         .set({ dispatchedAt: sql`now()` })

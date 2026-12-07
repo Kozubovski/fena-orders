@@ -84,6 +84,24 @@ describe('CartPage', () => {
 
     expect(commits).toBe(settledCommits);
   });
+
+  it('explains an invalid email format after the field is left', async () => {
+    renderPage();
+    const input = await screen.findByLabelText('Email');
+
+    await userEvent.type(input, 'oliver@');
+    expect(screen.queryByText(/valid email address/)).not.toBeInTheDocument();
+    await userEvent.tab();
+
+    const error = screen.getByText('Enter a valid email address, e.g. name@example.com.');
+    expect(error).toHaveAttribute('id', 'email-error');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveAttribute('aria-describedby', 'email-error');
+    expect(screen.getByRole('button', { name: 'Place order' })).toBeDisabled();
+
+    await userEvent.type(input, 'example.com');
+    expect(screen.queryByText(/valid email address/)).not.toBeInTheDocument();
+  });
 });
 
 describe('CartPage checkout', () => {

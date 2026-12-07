@@ -67,7 +67,7 @@ Bugs found while running and testing, fixed with AI help:
 
 ## Verification
 
-- 166 automated tests. API and worker tests run against real Postgres and Redis (Testcontainers). They include race tests: the last unit is sold once, pay vs expiry, concurrent refund requests. One test runs the whole checkout through the real API (order → payment → outbox relay → queue → worker → `sent`), also with an SMTP failure in between.
+- 168 automated tests. API and worker tests run against real Postgres and Redis (Testcontainers). They include race tests: the last unit is sold once, pay vs expiry, concurrent refund requests. One test runs the whole checkout through the real API (order → payment → outbox relay → queue → worker → `sent`), also with an SMTP failure in between.
 - `pnpm check` (lint, format, typecheck, tests) after every step.
 - Manual checks in the browser and Mailpit, with screenshots. Multi-instance mode was checked through the `x-instance-id` header and by stopping one worker.
 
