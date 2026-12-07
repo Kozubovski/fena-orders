@@ -12,3 +12,4 @@ export type Db = ReturnType<typeof createDb>['db'];
 
 export * from './schema';
 export { schema };
+export * from './orders/transitions';

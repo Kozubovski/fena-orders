@@ -7,6 +7,7 @@ const configSchema = z.object({
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: z.string().default('postgres://fena:fena@localhost:5432/fena'),
   ORDER_PAYMENT_TIMEOUT_MINUTES: z.coerce.number().int().positive().default(10),
+  DEV_TOOLS_ENABLED: z.stringbool().default(false),
 });
 
 export type Config = z.infer<typeof configSchema>;

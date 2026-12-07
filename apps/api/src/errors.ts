@@ -8,12 +8,16 @@ export type ErrorCode =
   | 'product_not_found'
   | 'insufficient_stock'
   | 'coupon_already_used'
+  | 'coupon_exists'
   | 'coupon_not_found'
   | 'coupon_expired'
   | 'coupon_not_applicable'
   | 'price_unavailable'
   | 'invalid_quantity'
-  | 'empty_cart';
+  | 'empty_cart'
+  | 'order_expired'
+  | 'payment_not_allowed'
+  | 'refund_not_allowed';
 
 const STATUS_BY_CODE: Record<ErrorCode, number> = {
   validation_error: 400,
@@ -22,12 +26,16 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   product_not_found: 422,
   insufficient_stock: 409,
   coupon_already_used: 409,
+  coupon_exists: 409,
   coupon_not_found: 422,
   coupon_expired: 422,
   coupon_not_applicable: 422,
   price_unavailable: 422,
   invalid_quantity: 422,
   empty_cart: 422,
+  order_expired: 409,
+  payment_not_allowed: 409,
+  refund_not_allowed: 409,
 };
 
 export class AppError extends Error {

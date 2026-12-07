@@ -11,7 +11,11 @@ export function useTestApp() {
 
   beforeAll(async () => {
     context.app = await buildApp(
-      loadConfig({ LOG_LEVEL: 'silent', DATABASE_URL: inject('databaseUrl') }),
+      loadConfig({
+        LOG_LEVEL: 'silent',
+        DATABASE_URL: inject('databaseUrl'),
+        DEV_TOOLS_ENABLED: 'true',
+      }),
     );
   });
 

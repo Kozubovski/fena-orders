@@ -1,0 +1,1 @@
+ALTER TABLE "orders" ADD COLUMN "refund_email_status" "email_status" DEFAULT 'not_required' NOT NULL;

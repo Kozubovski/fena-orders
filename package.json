@@ -10,6 +10,8 @@
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
     "infra:up": "docker compose up -d --wait",
     "infra:down": "docker compose down",
+    "scale:up": "docker compose --env-file docker/scale.env -f docker-compose.yml -f docker-compose.scale.yml up -d --build --wait",
+    "scale:down": "docker compose --env-file docker/scale.env -f docker-compose.yml -f docker-compose.scale.yml down -v",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

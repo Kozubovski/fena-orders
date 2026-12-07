@@ -112,6 +112,7 @@ export const orders = pgTable(
     status: orderStatusEnum().notNull().default('pending'),
     paymentStatus: paymentStatusEnum().notNull().default('pending'),
     emailStatus: emailStatusEnum().notNull().default('not_required'),
+    refundEmailStatus: emailStatusEnum().notNull().default('not_required'),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     paidAt: timestamp({ withTimezone: true }),
     refundedAt: timestamp({ withTimezone: true }),

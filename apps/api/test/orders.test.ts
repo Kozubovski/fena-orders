@@ -105,6 +105,7 @@ describe('orders API', () => {
         status: 'pending',
         paymentStatus: 'pending',
         emailStatus: 'not_required',
+        refundEmailStatus: 'not_required',
         totalMinor: 174840,
         paymentAttempts: [],
       });

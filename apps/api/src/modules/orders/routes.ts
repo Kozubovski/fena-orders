@@ -1,4 +1,4 @@
-import { createOrderRequestSchema, quoteRequestSchema } from '@fena/shared';
+import { createOrderRequestSchema, paymentRequestSchema, quoteRequestSchema } from '@fena/shared';
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
@@ -6,9 +6,10 @@ import {
   listOrdersQuerySchema,
   orderDetailSchema,
   orderSummarySchema,
+  paymentResponseSchema,
   quoteResponseSchema,
 } from './schemas';
-import { createOrder, getOrder, listOrders, quoteOrder } from './service';
+import { createOrder, getOrder, listOrders, payOrder, quoteOrder, refundOrder } from './service';
 
 const errorResponses = {
   400: errorResponseSchema,
@@ -71,5 +72,43 @@ export const orderRoutes: FastifyPluginAsyncZod = async (app) => {
       },
     },
     async (request) => getOrder(app.db, request.params.id),
+  );
+
+  app.post(
+    '/orders/:id/payments',
+    {
+      schema: {
+        tags: ['orders'],
+        params: z.object({ id: z.uuid() }),
+        body: paymentRequestSchema,
+        response: {
+          200: paymentResponseSchema,
+          400: errorResponseSchema,
+          404: errorResponseSchema,
+          409: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => payOrder(app.db, request.params.id, request.body.outcome),
+  );
+
+  app.post(
+    '/orders/:id/refund',
+    {
+      schema: {
+        tags: ['orders'],
+        params: z.object({ id: z.uuid() }),
+        response: {
+          202: z.object({ order: orderDetailSchema }),
+          400: errorResponseSchema,
+          404: errorResponseSchema,
+          409: errorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      const order = await refundOrder(app.db, request.params.id);
+      return reply.status(202).send({ order });
+    },
   );
 };

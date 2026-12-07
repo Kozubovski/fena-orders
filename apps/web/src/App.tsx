@@ -1,22 +1,38 @@
-import type { HealthResponse } from '@fena/shared';
-import { useEffect, useState } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createBrowserRouter, RouterProvider } from 'react-router';
+import { CartProvider } from './cart/CartProvider';
+import { Layout } from './components/Layout';
+import { CartPage } from './pages/CartPage';
+import { CatalogPage } from './pages/CatalogPage';
+import { DevToolsPage } from './pages/DevToolsPage';
+import { NotFoundPage } from './pages/NotFoundPage';
+import { OrderPage } from './pages/OrderPage';
+import { OrdersPage } from './pages/OrdersPage';
 
-type ApiStatus = 'checking' | 'up' | 'down';
+const queryClient = new QueryClient({
+  defaultOptions: { queries: { staleTime: 5_000, refetchOnWindowFocus: false } },
+});
+
+const router = createBrowserRouter([
+  {
+    element: <Layout />,
+    children: [
+      { index: true, element: <CatalogPage /> },
+      { path: 'cart', element: <CartPage /> },
+      { path: 'orders', element: <OrdersPage /> },
+      { path: 'orders/:id', element: <OrderPage /> },
+      { path: 'dev', element: <DevToolsPage /> },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+]);
 
 export function App() {
-  const [apiStatus, setApiStatus] = useState<ApiStatus>('checking');
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((response) => response.json() as Promise<HealthResponse>)
-      .then((body) => setApiStatus(body.status === 'ok' ? 'up' : 'down'))
-      .catch(() => setApiStatus('down'));
-  }, []);
-
   return (
-    <main className="container">
-      <h1>Fena Orders</h1>
-      <p>API status: {apiStatus}</p>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <CartProvider>
+        <RouterProvider router={router} />
+      </CartProvider>
+    </QueryClientProvider>
   );
 }

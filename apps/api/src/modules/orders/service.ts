@@ -1,7 +1,9 @@
 import {
   customers,
   discountCoupons,
+  expireOrder,
   orderItems,
+  requestRefund,
   orders,
   outbox,
   paymentAttempts,
@@ -15,13 +17,14 @@ import {
   calculateQuote,
   isAvailableForQuantity,
   type OrderItemInput,
+  type PaymentOutcome,
   type PricingProduct,
   type Quote,
   type QuoteRequest,
 } from '@fena/shared';
-import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, gte, inArray, isNull, or, sql } from 'drizzle-orm';
 import { AppError } from '../../errors';
-import type { OrderDetail, OrderSummary, QuoteResponse } from './schemas';
+import type { OrderDetail, OrderSummary, PaymentResponse, QuoteResponse } from './schemas';
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 type DbOrTx = Db | Tx;
@@ -288,6 +291,7 @@ export async function listOrders(
       status: orders.status,
       paymentStatus: orders.paymentStatus,
       emailStatus: orders.emailStatus,
+      refundEmailStatus: orders.refundEmailStatus,
       createdAt: orders.createdAt,
       expiresAt: orders.expiresAt,
       itemCount: sql<number>`(
@@ -350,6 +354,7 @@ export async function getOrder(db: Db, id: string): Promise<OrderDetail> {
     status: order.status,
     paymentStatus: order.paymentStatus,
     emailStatus: order.emailStatus,
+    refundEmailStatus: order.refundEmailStatus,
     createdAt: order.createdAt.toISOString(),
     updatedAt: order.updatedAt.toISOString(),
     expiresAt: order.expiresAt.toISOString(),
@@ -373,4 +378,99 @@ export async function getOrder(db: Db, id: string): Promise<OrderDetail> {
       createdAt: attempt.createdAt.toISOString(),
     })),
   };
+}
+
+const CARD_DECLINED = 'card_declined';
+
+function isPayable(orderId: string) {
+  return and(
+    eq(orders.id, orderId),
+    eq(orders.paymentStatus, 'pending'),
+    gt(orders.expiresAt, sql`now()`),
+  );
+}
+
+async function rejectPayment(db: Db, orderId: string): Promise<never> {
+  const [order] = await db
+    .select({
+      paymentStatus: orders.paymentStatus,
+      overdue: sql<boolean>`${orders.expiresAt} <= now()`,
+    })
+    .from(orders)
+    .where(eq(orders.id, orderId));
+  if (!order) {
+    throw new AppError('order_not_found', 'Order not found');
+  }
+
+  const overduePending = order.paymentStatus === 'pending' && order.overdue;
+  if (overduePending) {
+    await expireOrder(db, orderId);
+  }
+  if (overduePending || order.paymentStatus === 'expired') {
+    throw new AppError('order_expired', 'The payment window for this order has closed');
+  }
+  throw new AppError('payment_not_allowed', 'This order cannot be paid', {
+    paymentStatus: order.paymentStatus,
+  });
+}
+
+export async function payOrder(
+  db: Db,
+  orderId: string,
+  outcome: PaymentOutcome,
+): Promise<PaymentResponse> {
+  const attempt = await db.transaction(async (tx) => {
+    if (outcome === 'failure') {
+      const [order] = await tx
+        .select({ id: orders.id })
+        .from(orders)
+        .where(isPayable(orderId))
+        .for('update');
+      if (!order) {
+        return null;
+      }
+      await tx
+        .insert(paymentAttempts)
+        .values({ orderId, outcome: 'failed', failureReason: CARD_DECLINED });
+      return { outcome, failureReason: CARD_DECLINED };
+    }
+
+    const [order] = await tx
+      .update(orders)
+      .set({
+        paymentStatus: 'paid',
+        status: 'confirmed',
+        emailStatus: 'pending',
+        paidAt: sql`now()`,
+        updatedAt: sql`now()`,
+      })
+      .where(isPayable(orderId))
+      .returning({ customerId: orders.customerId });
+    if (!order) {
+      return null;
+    }
+    await tx.insert(paymentAttempts).values({ orderId, outcome: 'succeeded' });
+    await tx
+      .update(customers)
+      .set({ completedOrdersCount: sql`${customers.completedOrdersCount} + 1` })
+      .where(eq(customers.id, order.customerId));
+    await tx.insert(outbox).values({ type: 'order.confirmation_email', payload: { orderId } });
+    return { outcome, failureReason: null };
+  });
+
+  if (!attempt) {
+    return rejectPayment(db, orderId);
+  }
+  return { order: await getOrder(db, orderId), attempt };
+}
+
+export async function refundOrder(db: Db, orderId: string): Promise<OrderDetail> {
+  const result = await requestRefund(db, orderId);
+  if (result === 'not_found') {
+    throw new AppError('order_not_found', 'Order not found');
+  }
+  if (result === 'not_allowed') {
+    throw new AppError('refund_not_allowed', 'Only paid orders can be refunded');
+  }
+  return getOrder(db, orderId);
 }

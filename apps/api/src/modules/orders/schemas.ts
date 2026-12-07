@@ -45,6 +45,7 @@ export const orderSummarySchema = z.object({
   status: orderStatus,
   paymentStatus,
   emailStatus,
+  refundEmailStatus: emailStatus,
   itemCount: z.number(),
   createdAt: timestamp,
   expiresAt: timestamp,
@@ -65,6 +66,7 @@ export const orderDetailSchema = z.object({
   status: orderStatus,
   paymentStatus,
   emailStatus,
+  refundEmailStatus: emailStatus,
   createdAt: timestamp,
   updatedAt: timestamp,
   expiresAt: timestamp,
@@ -93,6 +95,14 @@ export const orderDetailSchema = z.object({
   ),
 });
 
+export const paymentResponseSchema = z.object({
+  order: orderDetailSchema,
+  attempt: z.object({
+    outcome: z.enum(['success', 'failure']),
+    failureReason: z.string().nullable(),
+  }),
+});
+
 export const listOrdersQuerySchema = z.object({
   email: z.string().trim().toLowerCase().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
@@ -105,3 +115,4 @@ export const errorResponseSchema = z.object({
 export type QuoteResponse = z.infer<typeof quoteResponseSchema>;
 export type OrderSummary = z.infer<typeof orderSummarySchema>;
 export type OrderDetail = z.infer<typeof orderDetailSchema>;
+export type PaymentResponse = z.infer<typeof paymentResponseSchema>;

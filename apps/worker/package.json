@@ -6,14 +6,24 @@
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "emails:retry-failed": "tsx scripts/retry-failed-emails.ts"
   },
   "dependencies": {
+    "@fena/db": "workspace:*",
     "@fena/shared": "workspace:*",
+    "bullmq": "^6.7.13",
+    "drizzle-orm": "^0.45.4",
+    "ioredis": "^6.1.1",
+    "nodemailer": "^10.6.4",
     "pino": "^10.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@testcontainers/postgresql": "^12.2.2",
+    "@testcontainers/redis": "^12.2.2",
+    "@types/nodemailer": "^8.0.2",
+    "testcontainers": "^12.2.2",
     "tsx": "^4.23.15"
   }
 }
