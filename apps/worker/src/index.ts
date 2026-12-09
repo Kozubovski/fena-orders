@@ -10,14 +10,9 @@ import {
   createEmailsProcessor,
   createOrdersProcessor,
 } from './processor';
-import {
-  createEmailsQueue,
-  createOrdersQueue,
-  EMAILS_QUEUE,
-  EXPIRY_SWEEP_JOB,
-  ORDERS_QUEUE,
-} from './queue';
+import { createEmailsQueue, createOrdersQueue, EMAILS_QUEUE, ORDERS_QUEUE } from './queue';
 import { relayOutboxBatch, startRelayLoop } from './relay';
+import { createSweepSchedulerCheck } from './scheduler';
 
 loadRootEnv();
 const config = loadConfig();
@@ -28,11 +23,11 @@ const connection = new Redis(config.REDIS_URL, { maxRetriesPerRequest: null });
 const queues = { orders: createOrdersQueue(connection), emails: createEmailsQueue(connection) };
 const transport = createTransport({ host: config.SMTP_HOST, port: config.SMTP_PORT });
 
-await queues.orders.upsertJobScheduler(
-  EXPIRY_SWEEP_JOB,
-  { every: config.EXPIRY_SWEEP_INTERVAL_MS },
-  { name: EXPIRY_SWEEP_JOB },
+const checkSweepScheduler = createSweepSchedulerCheck(
+  queues.orders,
+  config.EXPIRY_SWEEP_INTERVAL_MS,
 );
+await checkSweepScheduler();
 
 const ordersWorker = new Worker(ORDERS_QUEUE, createOrdersProcessor(db, queues.emails, logger), {
   connection,
@@ -62,14 +57,17 @@ emailsWorker.on('failed', (job, err) => {
 emailsWorker.on('error', (err) => logger.error({ err }, 'emails worker error'));
 
 const stopRelay = startRelayLoop(
-  () => relayOutboxBatch(db, queues, { refundDelayMs: config.REFUND_PROCESSING_DELAY_MS }),
+  async () => {
+    await checkSweepScheduler();
+    return relayOutboxBatch(db, queues, { refundDelayMs: config.REFUND_PROCESSING_DELAY_MS });
+  },
   config.OUTBOX_POLL_INTERVAL_MS,
   (result) => {
     if (result.dispatched > 0 || result.failed > 0) {
       logger.info(result, 'outbox relayed');
     }
   },
-  (err) => logger.error({ err }, 'outbox relay failed'),
+  (err) => logger.error({ err }, 'scheduler check or outbox relay failed'),
 );
 
 logger.info('worker started');

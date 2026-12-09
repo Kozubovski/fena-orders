@@ -61,6 +61,7 @@ Local and `pnpm scale:up` run the same shape with nginx as LB, Mailpit as email 
 1. Relay schedules a delayed `order.expire` job at `expires_at`.
 2. Worker: conditional update `pending → expired/cancelled`, returns stock, releases coupon, increments abandoned counter.
 3. Sweeper (every 60 s) expires anything overdue that missed its job, finishes refunds stuck in `refund_pending` for over 5 minutes (e.g. job attempts exhausted) and re-enqueues emails still `pending` 15 minutes after payment or refund whose job is gone. All paths are idempotent.
+4. The worker's outbox relay loop checks the sweeper scheduler at startup and periodically (once per `EXPIRY_SWEEP_INTERVAL_MS`, subject to relay work and Redis availability). If Redis loses the scheduler, the loop recreates it without restarting the worker, even if the connection stays open. Existing schedules are left unchanged unless the configured interval changes; failed checks are retried on subsequent loop iterations. The check runs in the worker process, independently of BullMQ's scheduler.
 
 **Order list** (`GET /orders`)
 
