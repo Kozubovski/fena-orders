@@ -11,6 +11,7 @@ export const orderItemInputSchema = z.object({
 const itemsSchema = z
   .array(orderItemInputSchema)
   .min(1)
+  .max(50)
   .superRefine((items, ctx) => {
     const totals = new Map<string, number>();
     for (const item of items) {

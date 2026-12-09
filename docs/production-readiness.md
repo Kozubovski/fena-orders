@@ -25,7 +25,7 @@
 
 - [ ] Real provider (SES, Postmark…) with SPF/DKIM/DMARC
 - [ ] Provider idempotency key per email to close the at-least-once resend window
-- [ ] Alert when the sweeper re-enqueues emails or finishes stuck refunds (it signals lost jobs)
+- [ ] Alert when the sweeper re-enqueues emails or detects stuck refunds (it signals lost jobs); reconcile refunds with the PSP as described above
 - [ ] Bounce and complaint handling; templates with i18n
 - [ ] Alert and admin view for permanently failed emails
 
@@ -64,7 +64,7 @@
 
 ## Delivery / CI
 
-- [ ] CI pipeline: `pnpm check` on every PR
+- [x] CI pipeline: `pnpm check` on every PR and push to `main`
 - [ ] Production images (built JS, non-root user, prod deps only)
 - [ ] Staging environment with seed data; blue/green or rolling deploys
 - [ ] E2E tests (Playwright) for the main demo flows

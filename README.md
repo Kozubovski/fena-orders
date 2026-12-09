@@ -88,7 +88,7 @@ Port conflict with a local Postgres/Redis? Change `POSTGRES_PORT`/`REDIS_PORT` a
 | Area               | Scenarios                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Pricing (`shared`) | GB 20% / IE 23% VAT, GB delivery in EUR, whole-order and category coupons, half-up rounding, missing price, totals = sum of lines                                                                                                                                                                                                                                            |
-| Orders API         | Quote has no side effects, stock reservation and rollback, backorder, last unit sold once under concurrent orders, coupon ownership/expiry/category/single use, quantity limit after merging duplicate lines, cursor pagination, validation errors                                                                                                                           |
+| Orders API         | Quote has no side effects, stock reservation and rollback, backorder, last unit sold once under concurrent orders, coupon ownership/expiry/category/single use, 50 input lines per request, quantity limit after merging duplicate lines, cursor pagination, validation errors                                                                                               |
 | Payments API       | Success, failure then retry, payment after expiry, double payment                                                                                                                                                                                                                                                                                                            |
 | Refunds API        | Paid only, single refund under concurrent requests, 404s                                                                                                                                                                                                                                                                                                                     |
 | Dev tools API      | Add coupon, duplicate code, used/expired/release, empty change rejected, off unless enabled                                                                                                                                                                                                                                                                                  |
@@ -97,7 +97,25 @@ Port conflict with a local Postgres/Redis? Change `POSTGRES_PORT`/`REDIS_PORT` a
 | Web                | Cart reducer, persistence and invalid stored data, quote errors, invalid email message, successful checkout, cart stops re-rendering once the quote settles, order summary, available actions, money format, quantity stepper, product card, category filter, orders Load more and polling, test tools page                                                                  |
 | Seed data          | Matches source schemas, unique ids, emails and coupon codes                                                                                                                                                                                                                                                                                                                  |
 
-API and worker tests run against real PostgreSQL and Redis (Testcontainers), because the important bugs are in transactions and races. Run `pnpm test` (Docker must be running) or `pnpm check`.
+API and worker tests run against real PostgreSQL and Redis (Testcontainers), because the important bugs are in transactions and races. Run `pnpm test` (Docker must be running) or `pnpm check`. GitHub Actions runs `pnpm check` on pull requests and pushes to `main`.
+
+## AI usage
+
+### Example prompts
+
+#### 1. Concurrency and stock reservation
+
+> Let's say we have one item left in stock and four customers try to order it at exactly the same time, hitting different API instances. Can we guarantee that only one order succeeds? Walk me through what happens at the database level and how we can test it.
+
+#### 2. Outbox and failure recovery
+
+> What happens if the simulated payment commits in PostgreSQL, but Redis is down or the API crashes before scheduling the confirmation email? I don't want the customer to lose their confirmation, and I don't want payment to depend on Redis being available. What if a queued email job later disappears?
+
+#### 3. Scope and production readiness
+
+> Are we overengineering this for a take-home assessment? Let's go through what's actually required, what makes sense to implement now, and what should be documented as a production requirement instead. Do we need an order_events table, idempotency keys, a version column and an open-order limit for this brief?
+
+See [AI usage](docs/ai-usage.md) and the [illustrated PDF](docs/ai-usage.pdf) for the workflow, decisions and verification.
 
 ## Docs
 

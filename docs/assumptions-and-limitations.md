@@ -7,6 +7,8 @@
 - Currency and delivery country come from the customer profile, not from the request.
 - Products without a price in the customer's currency cannot be ordered.
 - Quantity is 1–100 per product per order; duplicate lines are summed before the check (400 otherwise).
+- Quote and order creation accept at most 50 input lines, before merging duplicates (400 otherwise).
+- The 50-line limit bounds validation work and database transaction size per request, helping keep transactions and row-lock durations short under heavy load. Each API instance enforces it independently; it does not cap concurrent requests or orders across instances. The value is an assessment assumption, to be revisited using real basket sizes and load tests.
 - One coupon per order. Coupons belong to a customer (same code can exist for different customers).
 - A category coupon needs at least one matching line and discounts only those lines; a whole-order coupon discounts every line.
 - Coupon is reserved at order creation, released on expiry, kept (used) after a refund.

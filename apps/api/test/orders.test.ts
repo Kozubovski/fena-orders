@@ -13,6 +13,22 @@ describe('orders API', () => {
 
   const post = (url: string, payload: object) => ctx.app.inject({ method: 'POST', url, payload });
 
+  it.each(['/orders/quote', '/orders'])(
+    '%s rejects more than 50 input lines without writes',
+    async (url) => {
+      const response = await post(url, {
+        email: OLIVER,
+        items: Array.from({ length: 51 }, () => ({ productId: 'prod_001', quantity: 1 })),
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(await stockOf(ctx.app, 'prod_001')).toBe(12);
+      expect(await ctx.app.db.select().from(orders)).toHaveLength(0);
+      expect(await ctx.app.db.select().from(orderItems)).toHaveLength(0);
+      expect(await ctx.app.db.select().from(outbox)).toHaveLength(0);
+    },
+  );
+
   describe('GET /products', () => {
     it('returns availability without exposing exact stock', async () => {
       const response = await ctx.app.inject({ method: 'GET', url: '/products' });

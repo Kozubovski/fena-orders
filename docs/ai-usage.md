@@ -37,6 +37,20 @@ A designed version with a timeline and decision cards: [ai-usage.pdf](ai-usage.p
   - A refund had no customer confirmation: refund email added.
   - A category filter, a UI quantity limit (the input accepted 500) and a dev-only coupon test panel, documented as never shipped to production.
 
+## Example prompts
+
+### 1. Concurrency and stock reservation
+
+> Let's say we have one item left in stock and four customers try to order it at exactly the same time, hitting different API instances. Can we guarantee that only one order succeeds? Walk me through what happens at the database level and how we can test it.
+
+### 2. Outbox and failure recovery
+
+> What happens if the simulated payment commits in PostgreSQL, but Redis is down or the API crashes before scheduling the confirmation email? I don't want the customer to lose their confirmation, and I don't want payment to depend on Redis being available. What if a queued email job later disappears?
+
+### 3. Scope and production readiness
+
+> Are we overengineering this for a take-home assessment? Let's go through what's actually required, what makes sense to implement now, and what should be documented as a production requirement instead. Do we need an order_events table, idempotency keys, a version column and an open-order limit for this brief?
+
 ## Review
 
 - After each step the AI checked the result against the PDF and listed the gaps. A final review from a clean clone checked that the README setup works and that docs match code.
@@ -67,7 +81,7 @@ Bugs found while running and testing, fixed with AI help:
 
 ## Verification
 
-- 169 automated tests. API and worker tests run against real Postgres and Redis (Testcontainers). They include race tests: the last unit is sold once, pay vs expiry, concurrent refund requests. One test runs the whole checkout through the real API (order → payment → outbox relay → queue → worker → `sent`), also with an SMTP failure in between.
+- 177 automated tests. API and worker tests run against real Postgres and Redis (Testcontainers). They include race tests: the last unit is sold once, pay vs expiry, concurrent refund requests. One test runs the whole checkout through the real API (order → payment → outbox relay → queue → worker → `sent`), also with an SMTP failure in between.
 - `pnpm check` (lint, format, typecheck, tests) after every step.
 - Manual checks in the browser and Mailpit, with screenshots. Multi-instance mode was checked through the `x-instance-id` header and by stopping one worker.
 

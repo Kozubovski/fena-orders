@@ -49,4 +49,41 @@ describe('order request contract', () => {
 
     expect(result.success).toBe(false);
   });
+
+  describe.each([
+    ['quote', quoteRequestSchema],
+    ['create order', createOrderRequestSchema],
+  ])('%s line limit', (_name, schema) => {
+    it('accepts 50 input lines', () => {
+      const result = schema.safeParse({
+        email: 'a@example.com',
+        items: Array.from({ length: 50 }, (_, i) => ({ productId: `prod_${i}`, quantity: 1 })),
+      });
+
+      expect(result.success).toBe(true);
+    });
+
+    it('rejects 51 distinct input lines', () => {
+      const result = schema.safeParse({
+        email: 'a@example.com',
+        items: Array.from({ length: 51 }, (_, i) => ({ productId: `prod_${i}`, quantity: 1 })),
+      });
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues).toContainEqual(
+          expect.objectContaining({ code: 'too_big', path: ['items'], maximum: 50 }),
+        );
+      }
+    });
+
+    it('applies the line limit before merging duplicates', () => {
+      const result = schema.safeParse({
+        email: 'a@example.com',
+        items: Array.from({ length: 51 }, () => ({ productId: 'prod_001', quantity: 1 })),
+      });
+
+      expect(result.success).toBe(false);
+    });
+  });
 });
