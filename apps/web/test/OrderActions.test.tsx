@@ -57,4 +57,17 @@ describe('OrderActions', () => {
     expect(screen.getByText(/No payment was made within 10 minutes/)).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
+
+  it('uses the order payment window in the expired message', () => {
+    renderActions({
+      ...paidOrder,
+      paymentStatus: 'expired',
+      status: 'cancelled',
+      paidAt: null,
+      createdAt: '2026-12-06T12:00:00Z',
+      expiresAt: '2026-12-06T12:01:00Z',
+    });
+
+    expect(screen.getByText(/No payment was made within 1 minute\./)).toBeInTheDocument();
+  });
 });

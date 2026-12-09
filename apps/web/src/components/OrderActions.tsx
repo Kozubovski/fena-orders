@@ -54,11 +54,15 @@ function stateText(order: OrderDetail, canPay: boolean): { title: string; detail
           ? `Fully refunded on ${formatTime(order.refundedAt)}.`
           : 'Fully refunded.',
       };
-    case 'expired':
+    case 'expired': {
+      const minutes = Math.round(
+        (Date.parse(order.expiresAt) - Date.parse(order.createdAt)) / 60_000,
+      );
       return {
         title: 'Expired',
-        detail: `No payment was made within 10 minutes. The order expired on ${formatTime(order.expiresAt)}.`,
+        detail: `No payment was made within ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}. The order expired on ${formatTime(order.expiresAt)}.`,
       };
+    }
   }
 }
 

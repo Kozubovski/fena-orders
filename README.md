@@ -29,16 +29,16 @@ Port conflict with a local Postgres/Redis? Change `POSTGRES_PORT`/`REDIS_PORT` a
 
 ## Demo walkthrough
 
-| What to see               | Where / how                                                                                                                                          |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Live quote + coupon       | Catalog → add items → Cart → enter a seed email; totals update as you type. Add a coupon (e.g. `SOFA15` for Oliver).                                 |
-| 10-minute expiry          | Place order → order page shows a countdown. Shorter: set `ORDER_PAYMENT_TIMEOUT_MINUTES=1` in `.env`, restart `pnpm dev`.                            |
-| Failed, then good payment | Order page → **Simulate declined card** (order stays pending) → **Pay £X** → confirmed.                                                              |
-| Confirmation email        | Mailpit at http://localhost:8025 (also in the top dev bar); the order page shows the email status and links to that customer's emails.               |
-| Email retries             | Set `EMAIL_FAILURE_RATE=0.7`, restart, pay an order, watch worker logs; failed after 8 attempts → `pnpm --filter @fena/worker emails:retry-failed`.  |
-| Refund                    | Paid order → **Request full refund** → `refund_pending` → `refunded` after `REFUND_PROCESSING_DELAY_MS`; stock is returned; refund email in Mailpit. |
-| Order history             | Orders page, filtered by email; **Load more** for older orders, statuses refresh on their own.                                                       |
-| Coupon edge cases         | Dev bar → **Test tools** (`/dev`): add a coupon for any customer, mark it used/expired or release it. Local dev only, never in production.           |
+| What to see               | Where / how                                                                                                                                                                                 |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Live quote + coupon       | Catalog → add items → Cart → enter a seed email; totals update as you type. Add a coupon (e.g. `SOFA15` for Oliver).                                                                        |
+| 10-minute expiry          | Place order → order page shows a countdown. Shorter: set `ORDER_PAYMENT_TIMEOUT_MINUTES=1` in `.env`, restart `pnpm dev`.                                                                   |
+| Failed, then good payment | Order page → **Simulate declined card** (order stays pending) → **Pay £X** → confirmed.                                                                                                     |
+| Confirmation email        | Mailpit at http://localhost:8025 (also in the top dev bar); the order page shows the email status and links to that customer's emails.                                                      |
+| Email retries             | Set `EMAIL_FAILURE_RATE=0.7`, restart, pay an order, watch worker logs; failed after 8 attempts → `pnpm --filter @fena/worker emails:retry-failed`.                                         |
+| Refund                    | Paid order → **Request full refund** → `refund_pending` → `refunded` after `REFUND_PROCESSING_DELAY_MS`; stock is returned; refund email in Mailpit.                                        |
+| Order history             | Orders page, filtered by email; **Load more** for older orders, statuses refresh on their own.                                                                                              |
+| Coupon edge cases         | Set `DEV_TOOLS_ENABLED=true` in `.env`, restart. Dev bar → **Test tools** (`/dev`): add a coupon for any customer, mark it used/expired or release it. Local dev only, never in production. |
 
 ## Seed data
 

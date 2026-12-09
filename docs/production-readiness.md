@@ -6,6 +6,8 @@
 - [ ] Admin roles for products, stock, coupons and refunds
 - [ ] No dev tools in production: `DEV_TOOLS_ENABLED` unset (endpoints not registered), a real admin panel with auth instead of `/dev`
 - [ ] Generic errors for unknown emails (no enumeration)
+- [ ] Redact emails and other PII from request logs
+- [ ] Swagger UI and the `x-instance-id` header behind config, off by default
 - [ ] Rate limiting per IP and per customer; request size limits
 - [ ] Strict CORS, security headers, HTTPS only
 - [ ] Secrets in a secret manager, not `.env`; least-privilege DB user
@@ -16,6 +18,8 @@
 - [ ] Signed webhooks as the source of payment status
 - [ ] Idempotency keys on create order, pay and refund
 - [ ] Reconciliation job between PSP and orders; partial refunds
+- [ ] `refunds` record per refund (amount, currency, provider reference)
+- [ ] Stuck `refund_pending` re-enqueued or reconciled with the PSP; `refund_failed` status and alert, never `refunded` without provider confirmation
 
 ## Email
 
@@ -31,14 +35,24 @@
 - [ ] Migrations in CI/CD before deploy, backward compatible
 - [ ] Outbox and completed-job cleanup; data retention policy (GDPR)
 - [ ] Indexes on `orders (created_at, id)` and `(email, created_at, id)` for the paged order list
-- [ ] Money and order audit trail
+- [ ] Money columns as `bigint`
+- [ ] `version` column on orders once admin edits can race with customer actions
+- [ ] Order status transitions enforced in the DB (allowed transitions constraint)
+- [ ] `order_events` audit table for every status, payment and refund change
+- [ ] Coupon linked to the order that redeemed it
 
 ## Observability
 
 - [ ] Structured logs shipped centrally with request/order correlation ids
 - [ ] Metrics: orders, payment success rate, queue depth/lag, email failures, expiry count
 - [ ] Tracing across API → outbox → worker
+- [ ] `/ready` endpoint checking Postgres and worker liveness
 - [ ] Alerts on queue backlog, failed jobs, error rate, DB saturation
+
+## Orders
+
+- [ ] Cap on open pending orders per customer
+- [ ] Customer cancel action for a pending order (releases stock and coupon)
 
 ## Scaling
 
